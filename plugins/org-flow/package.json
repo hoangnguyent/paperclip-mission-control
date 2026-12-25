@@ -1,0 +1,23 @@
+{
+  "name": "paperclip-plugin-org-flow",
+  "version": "1.3.0",
+  "type": "module",
+  "private": true,
+  "description": "Org Flow for AMC: live org chart plus the list of what waits for the user. Based on franciuto/paperclip-org-flow.",
+  "license": "MIT",
+  "author": "franciuto",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node ./esbuild.config.mjs",
+    "test": "esbuild tests/waiting.test.ts --bundle --platform=node --format=esm --outfile=dist-test/waiting.test.mjs && node --test dist-test/waiting.test.mjs"
+  },
+  "paperclipPlugin": {
+    "manifest": "./dist/manifest.js",
+    "worker": "./dist/worker.js",
+    "ui": "./dist/ui/"
+  },
+  "devDependencies": {
+    "@paperclipai/plugin-sdk": "2026.1023.0",
+    "esbuild": "0.28.2"
+  }
+}

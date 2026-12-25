@@ -1,0 +1,30 @@
+# Code của người khác: chỉ để đọc, không bao giờ vào repo này (SECURITY.md R1)
+repos/
+vendor/
+
+# Secret (SECURITY.md R3)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials.json
+*service-account*.json
+.netrc
+
+# Dữ liệu chạy thử: transcript, DB, trace có thể chứa prompt và secret
+data/
+*.db
+*.sqlite*
+*.jsonl
+
+node_modules/
+__pycache__/
+.venv/
+dist/
+.DS_Store
+Thumbs.db

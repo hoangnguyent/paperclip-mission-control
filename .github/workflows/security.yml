@@ -1,0 +1,30 @@
+name: security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: semgrep
+        run: |
+          pip install semgrep
+          semgrep --config p/secrets --config p/typescript --config p/python --error --skip-unknown-extensions --metrics off .
+      - name: npm audit
+        run: npm audit --package-lock-only --prefix plugins/org-flow

@@ -1,0 +1,32 @@
+# Security gate (SECURITY.md §4). Không tắt hoặc nới lỏng hook nào khi chưa được người dùng đồng ý.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/semgrep/pre-commit
+    rev: v1.184.0
+    hooks:
+      - id: semgrep
+        args: ['--config', 'p/secrets', '--config', 'p/typescript', '--config', 'p/python', '--error', '--skip-unknown-extensions', '--metrics', 'off']
+
+  - repo: local
+    hooks:
+      - id: npm-audit-org-flow
+        name: npm audit (plugins/org-flow)
+        entry: npm audit --package-lock-only --prefix plugins/org-flow
+        language: system
+        pass_filenames: false
+        files: ^plugins/org-flow/package(-lock)?\.json$
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ['--maxkb=1024']
+      - id: detect-private-key
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace

@@ -1,0 +1,6 @@
+---
+description: Security rules
+alwaysApply: true
+---
+
+Tuân thủ `AGENTS.md` và `SECURITY.md` ở gốc repo. Không bỏ qua pre-commit hook.
