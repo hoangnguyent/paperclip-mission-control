@@ -288,6 +288,8 @@ export function TaskCard(props: {
 }
 
 export function PersonCard(props: {
+  /** Extra controls under the header (the picture picker). */
+  children?: ReactNode;
   person: PersonView;
   held: TaskView[];
   groups: Map<string, GroupView>;
@@ -316,6 +318,7 @@ export function PersonCard(props: {
         </div>
         <button className="of-x" type="button" onClick={props.onClose} aria-label="Close the detail panel (Esc)" data-autofocus>×</button>
       </div>
+      {props.children}
       <div className="of-stats">
         <div><b>{held.length}</b><span>held</span></div>
         <div><b>{p.stats.received24h}</b><span>received 24h</span></div>

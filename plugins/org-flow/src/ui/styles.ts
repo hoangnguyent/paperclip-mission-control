@@ -385,6 +385,12 @@ export const CSS = `
 .of-link:hover{background:var(--of-sunken)}
 .of-who{display:flex;align-items:center;gap:12px;min-width:0}
 .of-who h3 a{text-decoration:none}
+.of-pics{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.of-pics button:not(.of-mini){padding:0;border:2px solid transparent;border-radius:50%;background:none;cursor:pointer;line-height:0}
+.of-pics button:not(.of-mini):hover,.of-pics button:focus-visible{border-color:var(--of-accent)}
+.of-pics button:disabled{opacity:.5;cursor:wait}
+.of-pics img{border-radius:50%;max-width:none}
+.of-pics .of-error{flex-basis:100%}
 .of-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .of-stats div{background:var(--of-sunken);border-radius:7px;padding:6px 8px;min-width:0}
 .of-stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}

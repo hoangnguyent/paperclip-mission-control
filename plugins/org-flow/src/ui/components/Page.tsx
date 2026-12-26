@@ -34,7 +34,9 @@ import type { Draft } from "../answer.js";
 import { AnswerPanel } from "./AnswerPanel.js";
 import { OrgChart, StatusGlyph, type Selection } from "./OrgChart.js";
 import { Drawer, Section, useFillHeight, useFullscreen, useSections } from "./Layout.js";
-import { ActivityFeed, KpiStrip, ParentStrip, PersonCard, QuietStrip, TaskCard, type FeedContext } from "./Panels.js";
+import { ActivityFeed, KpiStrip, ParentStrip, PersonCard, QuietStrip, TaskCard, agentPath, type FeedContext } from "./Panels.js";
+import { withPandas } from "../picture.js";
+import { PicturePicker } from "./PicturePicker.js";
 import { WaitingStrip } from "./WaitingStrip.js";
 
 const FRESH_MS = 2600;
@@ -249,7 +251,13 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
   const colorOf = useCallback((id: string) => groupById.get(id)?.color ?? STANDALONE_COLOR, [groupById]);
   const titleOf = useCallback((id: string) => groupById.get(id)?.title ?? "", [groupById]);
 
-  const everyone = useMemo(() => (simOn || !base ? base?.people ?? [] : withHuman(base.people, context.userId, waiting.items)), [base, simOn, context.userId, waiting.items]);
+  // Pictures changed here show at once; the worker reads the agent list again only every minute.
+  const [pictures, setPictures] = useState<ReadonlyMap<string, string | null>>(new Map());
+  const onPicture = useCallback((id: string, url: string | null) => setPictures((m) => new Map(m).set(id, url)), []);
+  const everyone = useMemo(() => {
+    const list = simOn || !base ? base?.people ?? [] : withHuman(base.people, context.userId, waiting.items);
+    return withPandas(pictures.size ? list.map((p) => (pictures.has(p.id) ? { ...p, customAvatarUrl: pictures.get(p.id)! } : p)) : list);
+  }, [base, simOn, context.userId, waiting.items, pictures]);
   // Overrides on top of the snapshot; tasks held by people not on the chart go to "Others".
   const bucket = useMemo(
     () => bucketUnknownHolders(applyOverrides(base?.tasks ?? [], pruneOverrides(overrides, base?.generatedAt ?? null, nowMs)), everyone),
@@ -476,7 +484,9 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
                 nav={nav}
                 onClose={closeDetail}
                 onSelect={select}
-              />
+              >
+                {!simOn && agentPath(selPerson) && <PicturePicker key={selPerson.id} companyId={companyId} person={selPerson} onChanged={onPicture} />}
+              </PersonCard>
             )}
           </Drawer>
         </section>
