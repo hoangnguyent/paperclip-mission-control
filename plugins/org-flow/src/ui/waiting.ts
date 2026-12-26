@@ -39,28 +39,28 @@ const str = (v: unknown): string | null => {
 const PROBLEMS = new Set(["failed_run", "agent_error_alert", "budget_alert", "blocker_attention", "recovery_action"]);
 
 const SOURCE_LABEL: Record<string, string> = {
-  approval: "Approval",
-  decision: "Decision",
-  join_request: "Join request",
-  recovery_action: "Recovery",
-  blocker_attention: "Blocked",
-  review: "Review",
-  failed_run: "Failed run",
-  budget_alert: "Budget",
-  agent_error_alert: "Agent error",
+  approval: "Phê duyệt",
+  decision: "Quyết định",
+  join_request: "Xin tham gia",
+  recovery_action: "Khôi phục",
+  blocker_attention: "Bị chặn",
+  review: "Duyệt",
+  failed_run: "Lượt chạy lỗi",
+  budget_alert: "Ngân sách",
+  agent_error_alert: "Agent lỗi",
 };
 
 const INTERACTION_LABEL: Record<string, string> = {
-  ask_user_questions: "Question",
-  suggest_tasks: "Suggested tasks",
-  request_item_verdicts: "Item review",
-  connection_intent: "Connection",
+  ask_user_questions: "Câu hỏi",
+  suggest_tasks: "Đề xuất việc",
+  request_item_verdicts: "Duyệt từng mục",
+  connection_intent: "Kết nối",
 };
 
 function kindLabel(source: string, metadata: Dict): string {
-  if (source === "issue_thread_interaction") return INTERACTION_LABEL[String(metadata.kind)] ?? "Confirmation";
-  if (source === "review" && metadata.reviewAttentionState === "stalled") return "Blocked";
-  return SOURCE_LABEL[source] ?? "Needs a look";
+  if (source === "issue_thread_interaction") return INTERACTION_LABEL[String(metadata.kind)] ?? "Xác nhận";
+  if (source === "review" && metadata.reviewAttentionState === "stalled") return "Bị chặn";
+  return SOURCE_LABEL[source] ?? "Cần xem";
 }
 
 /** Only paths inside Paperclip: no scheme, no `//host`, no backslash or control character. */
@@ -95,7 +95,7 @@ export function parseWaiting(raw: unknown): WaitingItem[] {
       who: str(dict(i.requester).name) ?? str(i.originAgentName) ?? str(detail.agentName),
       text:
         str(detail.firstQuestionText) ?? str(detail.promptExcerpt) ?? str(detail.summaryExcerpt)
-        ?? str(detail.failureReasonExcerpt) ?? str(detail.firstTaskTitle) ?? str(subject.title) ?? str(i.whyNow) ?? "(no text)",
+        ?? str(detail.failureReasonExcerpt) ?? str(detail.firstTaskTitle) ?? str(subject.title) ?? str(i.whyNow) ?? "(không có nội dung)",
       kind: kindLabel(source, metadata),
       problem: PROBLEMS.has(source) || (source === "review" && metadata.reviewAttentionState === "stalled"),
       taskCode: str(task.identifier),
@@ -110,10 +110,10 @@ export function parseWaiting(raw: unknown): WaitingItem[] {
 }
 
 /**
- * The person's box is called "Human", like Paperclip's own "Human only" setting. The worker still says "Board".
+ * The person's box is called "Bạn" ("you"): the person Paperclip's own "Human only" setting means. The worker still says "Board".
  * An AI that directs the group one day is an agent with a box of its own; it never stands in for this one.
  */
-export const humanName = (name: string | null | undefined): string => (name ?? "Board").replace(/^Board\b/, "Human");
+export const humanName = (name: string | null | undefined): string => (name ?? "Board").replace(/^Board\b/, "Bạn");
 
 /**
  * The user's own box. The worker only sends one while the user holds a task, but agents ask through cards,
@@ -123,27 +123,26 @@ export function withHuman(all: PersonView[], userId: string | null, items: Waiti
   const people = all.map((p) => (p.kind === "user" ? { ...p, name: humanName(p.name) } : p));
   const n = items?.length ?? 0;
   const oldest = (items ?? []).map((i) => i.since).filter((s): s is string => !!s).sort()[0] ?? null;
-  const asks = n ? { state: "waiting" as const, stateLabel: n === 1 ? "1 waiting for you" : `${n} waiting for you`, stateSince: oldest } : null;
+  const asks = n ? { state: "waiting" as const, stateLabel: `${n} việc chờ bạn`, stateSince: oldest } : null;
   const mine = people.find((p) => p.id === `user:${userId}`) ?? people.find((p) => p.kind === "user");
   if (mine) return asks ? people.map((p) => (p === mine ? { ...p, ...asks } : p)) : people;
   return [{
-    id: `user:${userId ?? "board"}`, departmentId: null, kind: "user", name: "Human", title: null, role: null, reportsTo: null, paletteId: null,
+    id: `user:${userId ?? "board"}`, departmentId: null, kind: "user", name: "Bạn", title: null, role: null, reportsTo: null, paletteId: null,
     customAvatarUrl: null, agentStatus: null, activeTaskId: null, lastActivityAt: null, stats: { received24h: 0, passed24h: 0, closed24h: 0 },
-    state: "idle", stateLabel: items ? "Nothing waiting" : "Checking…", stateSince: null, ...asks,
+    state: "idle", stateLabel: items ? "Không có gì chờ" : "Đang kiểm tra…", stateSince: null, ...asks,
   }, ...people];
 }
 
-/** "just now", "5 min", "2 h 5 min", "3 days". */
+/** "vừa xong", "5 phút", "2 giờ 5 phút", "3 ngày". */
 export function waitedFor(since: string | null, nowMs: number): string {
   const t = since ? Date.parse(since) : NaN;
   if (!Number.isFinite(t)) return "";
   const min = Math.floor((nowMs - t) / 60_000);
-  if (min < 1) return "just now";
-  if (min < 60) return `${min} min`;
+  if (min < 1) return "vừa xong";
+  if (min < 60) return `${min} phút`;
   const h = Math.floor(min / 60);
-  if (h < 24) return min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
-  const days = Math.floor(h / 24);
-  return days === 1 ? "1 day" : `${days} days`;
+  if (h < 24) return min % 60 ? `${h} giờ ${min % 60} phút` : `${h} giờ`;
+  return `${Math.floor(h / 24)} ngày`;
 }
 
 /**

@@ -306,7 +306,7 @@ export function OrgChart(props: OrgChartProps) {
   return (
     <>
     <div className="of-scroll" ref={scrollRef}>
-      <svg ref={svgRef} className="of-org" width={W} height={H} viewBox={`0 0 ${layout.width} ${layout.height}`} role="group" aria-label={`${props.ariaLabel}. Use the arrow keys to move between people and tasks, Enter for details.`} onKeyDown={onChartKey}>
+      <svg ref={svgRef} className="of-org" width={W} height={H} viewBox={`0 0 ${layout.width} ${layout.height}`} role="group" aria-label={`${props.ariaLabel}. Dùng phím mũi tên để đi qua từng người và từng việc, Enter để xem chi tiết.`} onKeyDown={onChartKey}>
         <g aria-hidden="true">
           {layout.boxes.map((b) => (
             <g key={b.id} className="of-dept">
@@ -336,7 +336,7 @@ export function OrgChart(props: OrgChartProps) {
             const badge = asks || tasks.length;
             const pose = POSE_FOR_STATE[p.state] ?? "idle";
             const label = truncateToWidth(p.stateLabel, n.width - 6, LABEL_FONT);
-            const nodeLabel = `${p.name}${p.title ? `, ${p.title}` : ""}: ${p.stateLabel}. ${tasks.length === 1 ? "1 task held" : `${tasks.length} tasks held`}`;
+            const nodeLabel = `${p.name}${p.title ? `, ${p.title}` : ""}: ${p.stateLabel}. Đang giữ ${tasks.length} việc`;
             const pick = () => onSelect({ type: "person", id });
             const half = n.width / 2;
             const clipId = `of-clip-${uid}-${layout.ids.indexOf(id)}`;
@@ -418,7 +418,7 @@ export function OrgChart(props: OrgChartProps) {
                     })}
                     {n.chips.more && (
                       <text className="of-more" x={n.chips.more.x + 4} y={n.chips.more.y + 12.5}>
-                        {`+${n.chips.more.count} others`}
+                        {`+${n.chips.more.count} việc`}
                       </text>
                     )}
                   </g>
@@ -438,7 +438,7 @@ export function OrgChart(props: OrgChartProps) {
         </g>
       </svg>
     </div>
-    {avail > 0 && layout.width * scale > avail + 4 && <p className="of-scrollhint">Scroll sideways to see the whole org chart</p>}
+    {avail > 0 && layout.width * scale > avail + 4 && <p className="of-scrollhint">Kéo ngang để xem hết sơ đồ</p>}
     </>
   );
 }

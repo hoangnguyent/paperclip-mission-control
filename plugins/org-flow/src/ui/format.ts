@@ -1,17 +1,17 @@
 /**
  * Formatting helpers for the Org Flow UI. Pure functions, no React, no DOM.
- * Every user-facing string is English.
+ * Every user-facing string is Vietnamese.
  */
 import type { Pose, ProgressSource } from "../shared/types.js";
 
 export const STATUS_LABEL: Record<string, string> = {
-  backlog: "Backlog",
-  todo: "To do",
-  in_progress: "In progress",
-  in_review: "In review",
-  blocked: "Blocked",
-  done: "Done",
-  cancelled: "Cancelled",
+  backlog: "Để sau",
+  todo: "Cần làm",
+  in_progress: "Đang làm",
+  in_review: "Chờ duyệt",
+  blocked: "Bị chặn",
+  done: "Xong",
+  cancelled: "Đã hủy",
 };
 
 export function statusLabel(status: string | null | undefined): string {
@@ -24,7 +24,7 @@ export function isClosedStatus(status: string | null | undefined): boolean {
 }
 
 /**
- * Same rule as the worker's isStatusRegression (src/worker/history.ts), so "Sent back" means the
+ * Same rule as the worker's isStatusRegression (src/worker/history.ts), so "Trả lại" means the
  * same thing everywhere: review → rework (todo/in_progress) or a closed task reopened
  * (done → todo/in_progress/in_review). Parking moves (backlog, blocked) and cancellations are not.
  * (The worker also counts a task in review handed back DOWN the chain to a previous holder; that
@@ -57,45 +57,51 @@ export function statusColorVar(status: string | null | undefined): string {
 }
 
 export const SOURCE_LABEL: Record<ProgressSource, string> = {
-  reported: "reported by the agent",
-  checklist: "from the plan checklist",
-  children: "from closed child tasks",
-  status: "estimated from status",
+  reported: "do agent báo",
+  checklist: "tính theo danh sách trong kế hoạch",
+  children: "tính theo việc con đã đóng",
+  status: "ước lượng theo trạng thái",
 };
 
-export function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
+const PRIORITY_LABEL: Record<string, string> = { critical: "khẩn cấp", urgent: "khẩn cấp", high: "cao", medium: "vừa", low: "thấp" };
+export const priorityLabel = (p: string): string => PRIORITY_LABEL[p] ?? p;
+
+/** Paperclip's state of a card (question or confirmation). */
+const CARD_STATUS_LABEL: Record<string, string> = {
+  pending: "đang chờ", accepted: "đã đồng ý", rejected: "đã từ chối", answered: "đã trả lời",
+  expired: "đã hết hạn", cancelled: "đã hủy", failed: "bị lỗi", unknown: "không rõ",
+};
+export const cardStatusLabel = (s: string): string => CARD_STATUS_LABEL[s] ?? s;
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
-/** Compact duration: "less than 1 min", "7 min", "2 h 5 min", "3 d 4 h". */
+/** Compact duration: "dưới 1 phút", "7 phút", "2 giờ 5 phút", "3 ngày 4 giờ". */
 export function formatDuration(ms: number): string {
-  if (!Number.isFinite(ms) || ms < MIN) return "less than 1 min";
-  if (ms < HOUR) return `${Math.floor(ms / MIN)} min`;
+  if (!Number.isFinite(ms) || ms < MIN) return "dưới 1 phút";
+  if (ms < HOUR) return `${Math.floor(ms / MIN)} phút`;
   if (ms < DAY) {
     const h = Math.floor(ms / HOUR);
     const m = Math.floor((ms % HOUR) / MIN);
-    return m ? `${h} h ${m} min` : `${h} h`;
+    return m ? `${h} giờ ${m} phút` : `${h} giờ`;
   }
   const d = Math.floor(ms / DAY);
   const h = Math.floor((ms % DAY) / HOUR);
-  return h ? `${d} d ${h} h` : `${d} d`;
+  return h ? `${d} ngày ${h} giờ` : `${d} ngày`;
 }
 
-/** Relative time in the past: "now", "3 min ago", "2 h ago", "yesterday", "4 d ago". */
+/** Relative time in the past: "vừa xong", "3 phút trước", "2 giờ trước", "hôm qua", "4 ngày trước". */
 export function relativeTime(iso: string | null | undefined, nowMs: number): string {
   if (!iso) return "—";
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return "—";
   const diff = nowMs - t;
-  if (diff < 45_000) return "now";
-  if (diff < HOUR) return `${Math.max(1, Math.round(diff / MIN))} min ago`;
-  if (diff < DAY) return `${Math.floor(diff / HOUR)} h ago`;
-  if (diff < 2 * DAY) return "yesterday";
-  return `${Math.floor(diff / DAY)} d ago`;
+  if (diff < 45_000) return "vừa xong";
+  if (diff < HOUR) return `${Math.max(1, Math.round(diff / MIN))} phút trước`;
+  if (diff < DAY) return `${Math.floor(diff / HOUR)} giờ trước`;
+  if (diff < 2 * DAY) return "hôm qua";
+  return `${Math.floor(diff / DAY)} ngày trước`;
 }
 
 /** "14:05" in local time. */
@@ -111,7 +117,7 @@ export function fullDateTime(iso: string | null | undefined): string {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}, ${clockTime(d.getTime())}`;
+  return `${d.toLocaleDateString("vi-VN", { day: "numeric", month: "long" })}, ${clockTime(d.getTime())}`;
 }
 
 export function firstName(name: string): string {

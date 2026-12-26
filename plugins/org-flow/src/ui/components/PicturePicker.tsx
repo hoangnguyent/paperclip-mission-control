@@ -13,20 +13,20 @@ export function PicturePicker({ companyId, person, onChanged }: { companyId: str
     try {
       onChanged(person.id, await setPicture(companyId, person.id, url));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The picture could not be changed.");
+      setError(err instanceof Error ? err.message : "Chưa đổi được ảnh.");
     } finally {
       setBusy(false);
     }
   };
   return (
-    <div className="of-pics" role="group" aria-label={`Picture of ${person.name}`}>
-      <span className="of-meta">Picture</span>
+    <div className="of-pics" role="group" aria-label={`Ảnh của ${person.name}`}>
+      <span className="of-meta">Ảnh</span>
       {PANDAS.map((p) => (
-        <button key={p.name} type="button" disabled={busy} title={`${p.name} panda`} aria-label={`${p.name} panda`} onClick={() => void pick(p.url)}>
+        <button key={p.name} type="button" disabled={busy} title={`Gấu trúc ${p.name}`} aria-label={`Gấu trúc ${p.name}`} onClick={() => void pick(p.url)}>
           <img src={p.url} alt="" width={34} height={34} />
         </button>
       ))}
-      {isStored(person.customAvatarUrl) && <button type="button" className="of-mini" disabled={busy} onClick={() => void pick(null)}>Reset</button>}
+      {isStored(person.customAvatarUrl) && <button type="button" className="of-mini" disabled={busy} onClick={() => void pick(null)}>Bỏ ảnh đã chọn</button>}
       {error && <div className="of-error" role="alert">{error}</div>}
     </div>
   );

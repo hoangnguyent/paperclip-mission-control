@@ -136,6 +136,7 @@ Get-ChildItem -Recurse -File "$D\plugins\org-flow" | Select-Object Length, FullN
 Phải thấy đủ 5 file: `package.json`, `LICENSE`, `manifest.js`, `worker.js`, `index.js`.
 
 Mở trang Paperclip, F12, tab **Console**, dán dòng dưới. Đúng là `<phiên bản> ready`; tải lại trang sẽ thấy **Flow** ở menu trái.
+Trang Flow bằng tiếng Việt; các trang khác của Paperclip vẫn là tiếng Anh.
 
 ```js
 await (async () => { const r = await fetch("/api/plugins/install", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ packageName: "/plugins/org-flow", isLocalPath: true }) }); const p = await r.json(); return r.ok ? p.version + " " + p.status : "Cài lỗi: " + p.error; })()

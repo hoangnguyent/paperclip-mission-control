@@ -6,6 +6,7 @@
  * Cards are written by agents, so their shape is checked here; what this file does not know is left to the task page.
  */
 import type { FeedRecord } from "../shared/types.js";
+import { cardStatusLabel } from "./format.js";
 
 type Dict = Record<string, unknown>;
 const dict = (v: unknown): Dict => (v && typeof v === "object" && !Array.isArray(v) ? (v as Dict) : {});
@@ -67,7 +68,7 @@ function questions(payload: Dict): Question[] | null {
       const mode = q.answerMode === "text" ? "text" : q.answerMode === "multi_select" ? "multi" : q.answerMode === "single_select" ? "single" : null;
       if (!mode) return null;
       const own = dict(q.customAnswer);
-      out.push({ ...base, mode, options: options as Choice[], custom: mode !== "text" && own.enabled === true ? { label: str(own.label) ?? "Something else", hint: str(own.placeholder) ?? "" } : null });
+      out.push({ ...base, mode, options: options as Choice[], custom: mode !== "text" && own.enabled === true ? { label: str(own.label) ?? "Ý khác", hint: str(own.placeholder) ?? "" } : null });
       continue;
     }
     const free = all.map(dict).find((o) => o.freeText === true);
@@ -76,7 +77,7 @@ function questions(payload: Dict): Question[] | null {
     if (mode === "single" && free && all.length === 1) { out.push({ ...base, mode: "text", options: [], custom: null }); continue; }
     out.push({
       ...base, mode, options: (options as Choice[]).filter((o) => o.id !== str(free?.id)),
-      custom: free ? { label: str(free.label) ?? "Something else", hint: str(free.description) ?? "" } : q.allowOther !== false ? { label: "Something else", hint: "" } : null,
+      custom: free ? { label: str(free.label) ?? "Ý khác", hint: str(free.description) ?? "" } : q.allowOther !== false ? { label: "Ý khác", hint: "" } : null,
     });
   }
   return out.length ? out : null;
@@ -84,7 +85,7 @@ function questions(payload: Dict): Question[] | null {
 
 /** The card with this id out of `GET /api/issues/:id/interactions`. Null: not there. Throws when the answer is not a list. */
 export function parseCard(raw: unknown, cardId: string): Card | null {
-  if (!Array.isArray(raw)) throw new Error("unexpected list of cards");
+  if (!Array.isArray(raw)) throw new Error("danh sách thẻ không đúng dạng");
   const found = raw.map(dict).find((c) => c.id === cardId);
   if (!found) return null;
   const p = dict(found.payload);
@@ -97,11 +98,11 @@ export function parseCard(raw: unknown, cardId: string): Card | null {
     title: str(found.title) ?? str(dict(p.questionSet).title),
     prompt: str(p.prompt) ?? str(found.summary),
     details: str(p.detailsMarkdown),
-    acceptLabel: str(p.acceptLabel) ?? "Accept",
-    rejectLabel: str(p.rejectLabel) ?? "Decline",
+    acceptLabel: str(p.acceptLabel) ?? "Đồng ý",
+    rejectLabel: str(p.rejectLabel) ?? "Từ chối",
     canExplain: p.allowDeclineReason !== false || p.rejectRequiresReason === true,
     mustExplain: p.rejectRequiresReason === true,
-    reasonHint: str(p.declineReasonPlaceholder) ?? str(p.rejectReasonLabel) ?? "What should change?",
+    reasonHint: str(p.declineReasonPlaceholder) ?? str(p.rejectReasonLabel) ?? "Cần sửa gì?",
     questions: asked ?? [],
   };
 }
@@ -147,9 +148,9 @@ export function answersOf(card: Card, d: Draft): { answers: Answer[]; open: numb
     return { questionId: q.id, optionIds, ...(otherText ? { otherText } : {}) };
   });
   const blocked =
-    ownFirst ? "A question set to your own words is still empty: write it, or pick another choice."
-    : required ? (required === 1 ? "1 required question is still open." : `${required} required questions are still open.`)
-    : open === answers.length ? "Nothing answered yet." : null;
+    ownFirst ? "Có câu bạn chọn tự viết nhưng còn để trống: hãy viết vào, hoặc chọn ý khác."
+    : required ? `Còn ${required} câu bắt buộc chưa trả lời.`
+    : open === answers.length ? "Bạn chưa trả lời câu nào." : null;
   return { answers, open, blocked, stuckAt: blocked ? stuckAt ?? card.questions[0]?.id ?? null : null };
 }
 
@@ -166,9 +167,9 @@ export async function sendAnswer(issueId: string, cardId: string, verb: Verb, bo
     body: JSON.stringify(body),
   });
   const reply = dict(await res.json().catch(() => null));
-  if (!res.ok) throw new Error((str(reply.error) ?? str(reply.message) ?? `Paperclip refused the answer (HTTP ${res.status}).`).slice(0, 300));
+  if (!res.ok) throw new Error((str(reply.error) ?? str(reply.message) ?? `Paperclip từ chối câu trả lời (HTTP ${res.status}).`).slice(0, 300));
   // A card can expire at the very moment it is answered: the request succeeds, the answer is not used.
-  if (reply.status !== DONE[verb]) throw new Error(`Paperclip did not record this answer: the card is now "${String(reply.status ?? "unknown").slice(0, 40)}".`);
+  if (reply.status !== DONE[verb]) throw new Error(`Paperclip chưa ghi nhận câu trả lời này: thẻ hiện ${cardStatusLabel(String(reply.status ?? "unknown").slice(0, 40))}.`);
 }
 
 const ANSWERED = new Set(["accepted", "rejected", "answered", "item_verdicts_submitted"].map((a) => `issue.thread_interaction_${a}`));

@@ -49,6 +49,6 @@ export function sumTokens(body: unknown, limit: number): TokenTotal {
 
 export function shortCount(n: number): string {
   if (n < 1000) return String(Math.round(n));
-  if (n < 999_500) return `${Math.round(n / 1000)}k`;
-  return `${(n / 1e6).toFixed(1)}M`;
+  if (n < 999_500) return `${Math.round(n / 1000)} nghìn`;
+  return `${(n / 1e6).toFixed(1).replace(".", ",")} triệu`;
 }

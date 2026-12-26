@@ -39,7 +39,7 @@ export function OrgFlowDashboardWidget({ context }: PluginWidgetProps) {
       <div className="of-root">
         <div className="of-widget">
           <div className="of-wtop"><span>Org Flow</span></div>
-          <p className="of-empty">{q.error ? "Data unavailable right now." : "Loading…"}</p>
+          <p className="of-empty">{q.error ? "Hiện chưa có dữ liệu." : "Đang tải…"}</p>
         </div>
       </div>
     );
@@ -50,12 +50,12 @@ export function OrgFlowDashboardWidget({ context }: PluginWidgetProps) {
   const agents = withPandas(snap.people).filter((p) => p.kind === "agent");
   return (
     <div className="of-root">
-      <div className="of-widget" aria-label="Org Flow, summary">
+      <div className="of-widget" aria-label="Org Flow, tóm tắt">
         <div className="of-wtop">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--of-fg)", fontWeight: 600 }}>
             <span style={{ width: 15, height: 15, display: "inline-flex" }}><OrgIcon /></span>Org Flow
           </span>
-          <span title="Last data update">{relativeTime(snap.generatedAt, now)}</span>
+          <span title="Lần cập nhật gần nhất">{relativeTime(snap.generatedAt, now)}</span>
         </div>
         {groups.length ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -78,22 +78,22 @@ export function OrgFlowDashboardWidget({ context }: PluginWidgetProps) {
               ))}
             </span>
             <span>
-              All quiet: no open tasks.
-              {snap.counts?.closed24h ? ` ${snap.counts.closed24h} closed in the last 24 h.` : ""}
+              Đang yên ắng: không có việc nào mở.
+              {snap.counts?.closed24h ? ` ${snap.counts.closed24h} việc xong trong 24 giờ qua.` : ""}
             </span>
           </div>
         )}
         <div className="of-wfoot">
-          <span><b>{counts.working}</b> working</span>
-          <span><b>{counts.sleepy}</b> asleep</span>
+          <span><b>{counts.working}</b> đang làm</span>
+          <span><b>{counts.sleepy}</b> đang ngủ</span>
           {waiting.failed ? (
-            <span className="of-w">Could not read what is waiting for you</span>
+            <span className="of-w">Không đọc được danh sách việc chờ bạn</span>
           ) : waiting.items?.length ? (
-            <span className="of-w">{waiting.items.length} waiting for you</span>
+            <span className="of-w">{waiting.items.length} việc chờ bạn</span>
           ) : waiting.items ? (
-            <span>No messages waiting for approval</span>
+            <span>Không có việc nào chờ bạn</span>
           ) : null}
-          <a {...nav.linkProps(pageHref(loc?.pathname, PAGE_PATH))}>Open →</a>
+          <a {...nav.linkProps(pageHref(loc?.pathname, PAGE_PATH))}>Mở →</a>
         </div>
       </div>
     </div>

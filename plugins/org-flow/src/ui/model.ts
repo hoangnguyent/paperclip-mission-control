@@ -119,9 +119,9 @@ export function connectionState(i: ConnectionInput): ConnectionState {
 }
 
 export const CONNECTION_LABEL: Record<ConnectionState, string> = {
-  live: "Live",
-  connecting: "Connecting…",
-  offline: "Unreachable",
+  live: "Trực tiếp",
+  connecting: "Đang kết nối…",
+  offline: "Mất kết nối",
 };
 
 /** Merge feed lists (any order), de-duplicated by id, newest first, capped. */
@@ -157,15 +157,15 @@ export function bucketUnknownHolders(tasks: TaskView[], people: PersonView[]): {
   const others: PersonView = {
     id: OTHERS_ID,
     kind: "agent",
-    name: "Others",
-    title: "Assignees outside the org chart",
+    name: "Khác",
+    title: "Người giữ việc ngoài sơ đồ",
     role: null,
     reportsTo: null,
     paletteId: null,
     customAvatarUrl: null,
     agentStatus: null,
     state: "idle",
-    stateLabel: n === 1 ? "1 task" : `${n} tasks`,
+    stateLabel: `${n} việc`,
     stateSince: null,
     activeTaskId: null,
     lastActivityAt: null,
@@ -175,13 +175,13 @@ export function bucketUnknownHolders(tasks: TaskView[], people: PersonView[]): {
 }
 
 /**
- * Label shown under a person. The worker says just "Asleep"; the UI adds how long, from
- * `stateSince`, so the quiet state reads as alive ("Asleep for 2 h").
+ * Label shown under a person. The worker says just "Đang ngủ"; the UI adds how long, from
+ * `stateSince`, so the quiet state reads as alive ("Ngủ 2 giờ").
  */
 export function displayLabel(p: Pick<PersonView, "state" | "stateLabel" | "stateSince">, nowMs: number): string {
-  if (p.state === "sleepy" && p.stateLabel === "Asleep" && p.stateSince) {
+  if (p.state === "sleepy" && p.stateLabel === "Đang ngủ" && p.stateSince) {
     const ms = nowMs - Date.parse(p.stateSince);
-    if (Number.isFinite(ms) && ms >= 60_000) return `Asleep for ${formatDuration(ms)}`;
+    if (Number.isFinite(ms) && ms >= 60_000) return `Ngủ ${formatDuration(ms)}`;
   }
   return p.stateLabel;
 }

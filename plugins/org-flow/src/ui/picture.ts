@@ -11,15 +11,15 @@ import silver from "./pandas/silver.webp";
 import yellow from "./pandas/yellow.webp";
 
 /** The hoodie as in the original picture: kept for the agent whose role in Paperclip is "General". */
-const SILVER = { name: "Silver", url: silver };
+const SILVER = { name: "bạc", url: silver };
 
 export const PANDAS: ReadonlyArray<{ name: string; url: string }> = [
-  { name: "Blue", url: blue },
-  { name: "Green", url: green },
-  { name: "Orange", url: orange },
-  { name: "Purple", url: purple },
-  { name: "Pink", url: pink },
-  { name: "Yellow", url: yellow },
+  { name: "xanh dương", url: blue },
+  { name: "xanh lá", url: green },
+  { name: "cam", url: orange },
+  { name: "tím", url: purple },
+  { name: "hồng", url: pink },
+  { name: "vàng", url: yellow },
   SILVER,
 ];
 
@@ -43,8 +43,8 @@ export async function setPicture(companyId: string, agentId: string, dataUrl: st
     body: JSON.stringify({ imageBase64: dataUrl === null ? null : dataUrl.slice(dataUrl.indexOf(",") + 1) }),
   });
   const reply = (await res.json().catch(() => null)) as { error?: unknown; appearance?: { customAvatarAssetId?: unknown } } | null;
-  if (!res.ok) throw new Error((typeof reply?.error === "string" ? reply.error : `Paperclip refused the picture (HTTP ${res.status}).`).slice(0, 300));
+  if (!res.ok) throw new Error((typeof reply?.error === "string" ? reply.error : `Paperclip từ chối ảnh này (HTTP ${res.status}).`).slice(0, 300));
   const id = reply?.appearance?.customAvatarAssetId;
-  if (dataUrl !== null && typeof id !== "string") throw new Error("Paperclip did not store the picture.");
+  if (dataUrl !== null && typeof id !== "string") throw new Error("Paperclip chưa lưu được ảnh.");
   return typeof id === "string" ? `/api/assets/${encodeURIComponent(id)}/content` : null;
 }

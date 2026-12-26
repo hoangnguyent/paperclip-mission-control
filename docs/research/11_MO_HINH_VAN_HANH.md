@@ -147,7 +147,7 @@ Thay cho UI chat hiện tại của Paperclip, vốn tách theo từng cặp ng�
 - Phê duyệt phải bấm nút, gọi thẳng cơ chế duyệt của Paperclip. Câu chữ trong khung chat không được tính là duyệt.
 - Chọn model và các tuỳ chọn khác mà chat của Paperclip đã có: dùng lại, không làm mới.
 
-**Đã có (2026-12-25), trong `plugins/org-flow`:** sơ đồ agent, dải "Waiting for you", mục Flow trong menu. Từ 2026-12-26 có thêm khung trả lời bên phải.
+**Đã có (2026-12-25), trong `plugins/org-flow`:** sơ đồ agent, dải "Việc chờ bạn", mục Flow trong menu. Từ 2026-12-26 có thêm khung trả lời bên phải.
 **Chưa có:** lớp hạ tầng (bạn cho là chưa quan trọng), khung trao đổi, và chỉ dẫn agent để sơ đồ có đường đi giữa các vai.
 
 Thứ tự làm: (1) sơ đồ và dòng tin, chỉ đọc; (2) ô nhập và nút duyệt. Bước 1 dùng được rồi mới làm bước 2.

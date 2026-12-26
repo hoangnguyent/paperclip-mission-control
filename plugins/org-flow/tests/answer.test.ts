@@ -13,7 +13,7 @@ const old = { questions: [
 
 test("a confirmation keeps its own labels; defaults follow Paperclip", () => {
   const c = parseCard(confirm({ acceptLabel: "Đồng ý", detailsMarkdown: "**x**\n\ny", rejectRequiresReason: true }), "c")!;
-  assert.deepEqual([c.kind, c.acceptLabel, c.rejectLabel, c.canExplain, c.mustExplain, c.details], ["confirm", "Đồng ý", "Decline", true, true, "**x**\n\ny"]);
+  assert.deepEqual([c.kind, c.acceptLabel, c.rejectLabel, c.canExplain, c.mustExplain, c.details], ["confirm", "Đồng ý", "Từ chối", true, true, "**x**\n\ny"]);
   assert.equal(parseCard(confirm({ allowDeclineReason: false }), "c")!.canExplain, false);
 });
 
@@ -32,7 +32,7 @@ test("a missing card is null, a wrong reply is an error", () => {
 
 test("both question formats are read as Paperclip reads them", () => {
   const c = ask(old);
-  assert.deepEqual(c.questions.map((q) => [q.mode, q.options.map((o) => o.id), q.custom?.label ?? null]), [["single", ["v", "h"], "Something else"], ["multi", ["w"], "Khác"], ["text", [], null]]);
+  assert.deepEqual(c.questions.map((q) => [q.mode, q.options.map((o) => o.id), q.custom?.label ?? null]), [["single", ["v", "h"], "Ý khác"], ["multi", ["w"], "Khác"], ["text", [], null]]);
   const m = ask({ questions: [], questionSet: { questions: [
     { id: "a", prompt: "A", required: true, answerMode: "single_select", options: [{ id: "x", label: "X", recommended: true }] },
     { id: "b", prompt: "B", required: false, answerMode: "text", initialText: "nháp" }] } });
@@ -43,7 +43,7 @@ test("both question formats are read as Paperclip reads them", () => {
 test("nothing is chosen in advance and required questions block sending", () => {
   const c = ask(old);
   let d = emptyDraft(c);
-  assert.match(answersOf(c, d).blocked!, /1 required/);
+  assert.match(answersOf(c, d).blocked!, /1 câu bắt buộc/);
   assert.equal(answersOf(c, d).stuckAt, "frame");
   assert.equal(answersOf(c, pickOwn(pick(d, c.questions[0]!, "v"), c.questions[1]!, true)).stuckAt, "set");
   d = pick(d, c.questions[0]!, "v");
@@ -54,7 +54,7 @@ test("nothing is chosen in advance and required questions block sending", () => 
 test("own words replace a single choice and join several", () => {
   const c = ask(old), [frame, set] = c.questions;
   let d = pickOwn(pick(emptyDraft(c), frame!, "v"), frame!, true);
-  assert.match(answersOf(c, d).blocked!, /still empty/);
+  assert.match(answersOf(c, d).blocked!, /còn để trống/);
   d = { ...d, text: { frame: "  vuông ", set: "đá" } };
   d = pickOwn(pick(d, set!, "w"), set!, true);
   assert.deepEqual(answersOf(c, d).answers.slice(0, 2), [{ questionId: "frame", optionIds: [], otherText: "vuông" }, { questionId: "set", optionIds: ["w"], otherText: "đá" }]);
@@ -70,7 +70,7 @@ test("sending uses the user's session and trusts only a recorded answer", async 
   assert.equal(calls[0]![0], "/api/issues/i%2F1/interactions/c/respond");
   assert.deepEqual([calls[0]![1].method, calls[0]![1].credentials, calls[0]![1].body], ["POST", "same-origin", '{"answers":[]}']);
   await assert.rejects(sendAnswer("i", "c", "accept", {}, reply(403, { error: "Humans only" })), /Humans only/);
-  await assert.rejects(sendAnswer("i", "c", "accept", {}, reply(200, { status: "expired" })), /did not record.*expired/);
+  await assert.rejects(sendAnswer("i", "c", "accept", {}, reply(200, { status: "expired" })), /chưa ghi nhận.*đã hết hạn/);
   await assert.rejects(sendAnswer("i", "c", "accept", {}, (async () => new Response("<html>", { status: 502 })) as unknown as typeof fetch), /502/);
 });
 

@@ -137,7 +137,7 @@ export function effectiveParents(people: Array<Pick<LayoutInput, "id" | "kind" |
 
 /**
  * Departments derived from the chain of command, for workers that don't send them: the subtree
- * under each direct report of a top-level agent, named "<name>'s team".
+ * under each direct report of a top-level agent, named "Nhóm <name>".
  */
 export function deriveDepartments(people: Array<Pick<LayoutInput, "id" | "kind" | "reportsTo" | "name">>): LayoutDepartment[] {
   const parent = effectiveParents(people);
@@ -149,7 +149,7 @@ export function deriveDepartments(people: Array<Pick<LayoutInput, "id" | "kind" 
     if (p.kind !== "agent" || parent.get(p.id) !== null) continue;
     for (const lead of kids.get(p.id) ?? []) {
       const name = people.find((x) => x.id === lead)?.name ?? lead;
-      out.push({ id: lead, name: `${name.trim().split(/\s+/)[0]}'s team`, leadId: lead, memberIds: subtree(lead) });
+      out.push({ id: lead, name: `Nhóm ${name.trim().split(/\s+/)[0]}`, leadId: lead, memberIds: subtree(lead) });
     }
   }
   return out;
