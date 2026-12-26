@@ -1,0 +1,78 @@
+# Khung chung cho một dự án: 1 bộ container = 1 nhóm agent = 1 dự án. Đọc README.md cùng thư mục trước khi chạy.
+# Phần riêng của dự án (mount mã nguồn) nằm ở ${AMC_DATA}/compose.project.yml, ngoài repo.
+# Mọi dữ liệu mount nằm dưới ${AMC_DATA}; không dùng volume của Docker.
+name: "${PROJECT:?thieu PROJECT, vi du paperclip-xiangqi}"
+
+services:
+  db:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment:
+      POSTGRES_USER: paperclip
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?thieu POSTGRES_PASSWORD}"
+      POSTGRES_DB: paperclip
+    # Không mở cổng nào ra máy chủ: cổng 5432 đã có postgres khác dùng.
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paperclip -d paperclip"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - type: bind
+        source: "${AMC_DATA:?thieu AMC_DATA}/postgres"
+        target: /var/lib/postgresql/data
+        bind: { create_host_path: false }
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 256
+
+  server:
+    # Cùng commit f5ed6c43 với bản phát hành v2026.1221.0. Dùng bản build này vì nó có chứng thực
+    # (gh attestation verify); image gắn tag 2026.1221.0 thì không tìm thấy chứng thực.
+    image: ghcr.io/paperclipai/paperclip@sha256:770e236a70e1281c3609627ed713f10e5e1049855c6c4b89b91523f2c5ebf59f
+    user: "1000:1000"
+    depends_on:
+      db: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${PORT:?thieu PORT}:${PORT}"
+    networks: [data, egress]
+    # Để gọi trạm render trên Windows (tools/render-station), chỉ mở ở 127.0.0.1 của máy.
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      DATABASE_URL: "postgres://paperclip:${POSTGRES_PASSWORD}@db:5432/paperclip"
+      PAPERCLIP_DEPLOYMENT_MODE: authenticated
+      PAPERCLIP_DEPLOYMENT_EXPOSURE: private
+      PAPERCLIP_PUBLIC_URL: "http://localhost:${PORT}"
+      # Cổng trong phải bằng cổng ngoài: Paperclip tự đổi cổng của địa chỉ localhost về cổng nó nghe, lệch nhau thì
+      # đăng ký và đăng nhập bị báo "Invalid origin".
+      PORT: "${PORT}"
+      # Đổi thành true ngay sau khi bạn tạo tài khoản đầu tiên.
+      PAPERCLIP_AUTH_DISABLE_SIGN_UP: "${DISABLE_SIGN_UP:-false}"
+      BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET:?thieu BETTER_AUTH_SECRET}"
+      PAPERCLIP_TOOL_ACTION_SIGNING_SECRET: "${TOOL_SIGNING_SECRET:?thieu TOOL_SIGNING_SECRET}"
+      PAPERCLIP_TELEMETRY_DISABLED: "1"
+      DO_NOT_TRACK: "1"
+      PAPERCLIP_DISABLE_PLUGIN_AUTOBUILD: "1"
+    volumes:
+      - type: bind
+        source: "${AMC_DATA}/paperclip"
+        target: /paperclip
+        bind: { create_host_path: false }
+      # Plugin đã rà soát và build sẵn. Chỉ đọc: agent chạy cùng tài khoản với server nên không được ghi vào đây.
+      - type: bind
+        source: "${AMC_DATA}/plugins"
+        target: /plugins
+        read_only: true
+        bind: { create_host_path: false }
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 4g
+    pids_limit: 1024
+    stop_grace_period: 90s
+
+networks:
+  data:
+    internal: true
+  egress: {}

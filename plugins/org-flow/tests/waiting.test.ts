@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pageHref, parseWaiting, safePath, waitedFor } from "../src/ui/waiting.js";
+import { pageHref, parseWaiting, safePath, waitedFor, withHuman } from "../src/ui/waiting.js";
 
 const issue = { kind: "issue", id: "i1", identifier: "SEL-7", title: "Tab FEN", href: "/SEL/issues/SEL-7" };
 const question = {
   id: "q1", sourceKind: "issue_thread_interaction", createdAt: "2026-12-25T00:00:00.000Z",
-  subject: { kind: "interaction", id: "x", title: "Questions", href: "/SEL/issues/SEL-7#interaction-x", metadata: { kind: "ask_user_questions" } },
+  subject: { kind: "interaction", id: "x", title: "Questions", href: "/SEL/issues/SEL-7#interaction-x", metadata: { kind: "ask_user_questions", issueId: "i1" } },
   relatedIssue: issue, requester: { kind: "agent", id: "a", name: "Planning" },
   detail: { kind: "questions", questionCount: 2, firstQuestionText: "Chọn cách nào?" }, whyNow: "…",
 };
@@ -14,6 +14,7 @@ test("a question shows who asks, what, which task and where to answer", () => {
   assert.deepEqual(parseWaiting({ items: [question] }), [{
     id: "q1", who: "Planning", text: "Chọn cách nào?", kind: "Question", problem: false,
     taskCode: "SEL-7", taskTitle: "Tab FEN", href: "/SEL/issues/SEL-7#interaction-x", since: "2026-12-25T00:00:00.000Z",
+    answer: { issueId: "i1", cardId: "x" },
   }]);
 });
 
@@ -29,6 +30,7 @@ test("failures are marked as problems and keep a usable text", () => {
   assert.equal(run?.who, "QA");
   assert.equal(run?.text, "timeout");
   assert.equal(run?.href, null);
+  assert.equal(run?.answer, null);
 });
 
 test("an unknown kind is still shown", () => {
@@ -66,4 +68,18 @@ test("the Open link carries the company prefix", () => {
   assert.equal(pageHref("/SEL/dashboard", "/org-flow"), "/SEL/org-flow");
   assert.equal(pageHref("/dashboard", "/org-flow"), "/org-flow");
   assert.equal(pageHref(null, "/org-flow"), "/org-flow");
+});
+
+test("the user's box is always there and counts the cards", () => {
+  const agent = { id: "a", kind: "agent" } as never;
+  const two = parseWaiting({ items: [question, { ...question, id: "q9", createdAt: "2026-12-24T00:00:00.000Z" }] });
+  const [human, ...rest] = withHuman([agent], "u", two);
+  assert.deepEqual([human!.id, human!.kind, human!.state, human!.stateLabel, human!.stateSince, rest.length], ["user:u", "user", "waiting", "2 waiting for you", "2026-12-24T00:00:00.000Z", 1]);
+  assert.equal(withHuman([agent], "u", [])[0]!.stateLabel, "Nothing waiting");
+  assert.equal(withHuman([agent], null, null)[0]!.stateLabel, "Checking…");
+  // The worker already sent the user: no second box.
+  const user = { id: "user:u", kind: "user", name: "Board", state: "waiting", stateLabel: "To handle: ANI-1" } as never;
+  assert.equal(withHuman([user, agent], "u", []).length, 2);
+  assert.equal(withHuman([user, agent], "u", [])[0]!.name, "Human");
+  assert.equal(withHuman([user, agent], "u", two)[0]!.stateLabel, "2 waiting for you");
 });

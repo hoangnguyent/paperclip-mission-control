@@ -10,6 +10,9 @@ bên dưới **chưa dựng**. Chỗ nào khác các báo cáo 01–10 thì theo
 - Không làm một ô chat ôm nhiều dự án.
 - Về sau có thể là một Docker, một database giữ nhiều context, chuyển qua lại giữa nhiều nhóm agent. Chưa kiểm chứng
   "company" của Paperclip có đáp ứng được không.
+- **Tên (chốt 2026-12-25): `paperclip-<tên dự án>`, viết đủ chữ, không viết tắt.** Ví dụ `paperclip-xiangqi`,
+  `paperclip-animation-company`. Dùng chung cho `name:` trong compose và thư mục `D:\docker_volume\paperclip-<tên dự án>`.
+  Container khi đó tên là `paperclip-xiangqi-server-1` và `paperclip-xiangqi-db-1`. Bộ thử `amc-poc` giữ tên cũ tới khi được thay.
 - Dự án đề xuất làm trước: offline-xiangqi-chinese-chess. Bạn chưa chốt.
 
 ## Nền tảng: đã chốt 2026-12-25
@@ -60,6 +63,9 @@ tự chủ trong phần việc của mình; bạn không chỉ dẫn từng bư�
 - Hỏi đi hỏi lại hoặc trả về quá 3 vòng thì dừng và đưa lên bạn.
 - Chỉ gọi Planning dậy ở mốc cần quyết: có câu hỏi, bị chặn, xong hết. Chuyển việc bình thường đi theo quan hệ `blocks`, không
   qua Planning, vì ở việc thật 01 Planning đã chiếm 47% token mới.
+
+Luật chung cho mọi nhóm, mọi ngành (người dùng quyết 2026-12-26): không đoán đầu vào, đầu ra và định dạng, thiếu thì hỏi ngay từ đầu;
+dùng lại đồ có sẵn trước khi làm mới; người phản biện tự kiểm. Toàn văn: [`deploy/agent-rules.md`](../../deploy/agent-rules.md).
 
 ## Thư mục và mount
 
@@ -141,7 +147,7 @@ Thay cho UI chat hiện tại của Paperclip, vốn tách theo từng cặp ng�
 - Phê duyệt phải bấm nút, gọi thẳng cơ chế duyệt của Paperclip. Câu chữ trong khung chat không được tính là duyệt.
 - Chọn model và các tuỳ chọn khác mà chat của Paperclip đã có: dùng lại, không làm mới.
 
-**Đã có (2026-12-25), trong `plugins/org-flow`:** sơ đồ agent, dải "Waiting for you" chỉ đọc, mục Flow trong menu.
+**Đã có (2026-12-25), trong `plugins/org-flow`:** sơ đồ agent, dải "Waiting for you", mục Flow trong menu. Từ 2026-12-26 có thêm khung trả lời bên phải.
 **Chưa có:** lớp hạ tầng (bạn cho là chưa quan trọng), khung trao đổi, và chỉ dẫn agent để sơ đồ có đường đi giữa các vai.
 
 Thứ tự làm: (1) sơ đồ và dòng tin, chỉ đọc; (2) ô nhập và nút duyệt. Bước 1 dùng được rồi mới làm bước 2.

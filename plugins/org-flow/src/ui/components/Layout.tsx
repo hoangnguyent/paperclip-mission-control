@@ -72,7 +72,7 @@ export function useFullscreen(ref: RefObject<HTMLElement | null>): { mode: Fulls
  * Detail drawer over the right edge of the chart (bottom sheet on phones, via CSS).
  * Focus moves into it when it opens and back where it was when it closes; Esc closes.
  */
-export function Drawer({ open, label, onClose, children }: { open: boolean; label: string; onClose: () => void; children: ReactNode }) {
+export function Drawer({ open, wide, label, onClose, children }: { open: boolean; wide?: boolean; label: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -96,7 +96,7 @@ export function Drawer({ open, label, onClose, children }: { open: boolean; labe
     }
   };
   return (
-    <div className="of-drawer" role="dialog" aria-modal="false" aria-label={label} ref={ref} tabIndex={-1} onKeyDown={onKey}>
+    <div className={`of-drawer${wide ? " of-wide" : ""}`} role="dialog" aria-modal="false" aria-label={label} ref={ref} tabIndex={-1} onKeyDown={onKey}>
       {children}
     </div>
   );

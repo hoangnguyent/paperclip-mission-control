@@ -7,6 +7,7 @@ import { OTHERS_ID } from "../model.js";
 import { rovingNext } from "../poll.js";
 import { fitScale } from "../viewport.js";
 import { FLIGHT_MS, type Flight } from "../presence.js";
+import { arrowLabel, arrowPath, type Arrow } from "../arrows.js";
 
 export type Selection = { type: "task" | "person"; id: string };
 
@@ -181,6 +182,39 @@ function FlightAnim({ flight, from, to, w, onDone }: FlightProps) {
   );
 }
 
+/** AMC addition: one lasting line per pair of people. The filled head shows the latest direction, the hollow one the way back. */
+function Arrows({ arrows, layout, uid }: { arrows: Arrow[]; layout: OrgLayout; uid: string }) {
+  const head = (kind: string, hollow: boolean) => (
+    <marker id={`${uid}-${kind}`} viewBox="0 0 12 12" refX={10} refY={6} markerWidth={12} markerHeight={12} markerUnits="userSpaceOnUse" orient="auto-start-reverse" className={`of-head${hollow ? " of-hollow" : ""}${kind.endsWith("-new") ? " of-new" : ""}`}>
+      <path d="M1.5 1.5 L10.5 6 L1.5 10.5 Z" />
+    </marker>
+  );
+  return (
+    <g aria-hidden="true" className="of-arrows">
+      <defs>{head("to", false)}{head("back", true)}{head("to-new", false)}{head("back-new", true)}</defs>
+      {arrows.map((a) => {
+        const from = layout.nodes[a.fromId], to = layout.nodes[a.toId];
+        if (!from || !to) return null;
+        const others = layout.ids.filter((id) => id !== a.fromId && id !== a.toId).map((id) => layout.nodes[id]!);
+        const { d, label } = arrowPath(from, to, others);
+        const v = a.latest ? "-new" : "";
+        const text = arrowLabel(a), w = text.length * 5.9 + 10;
+        return (
+          <g key={a.key} className={a.latest ? "of-latest" : undefined}>
+            <path className="of-arrow-line" d={d} markerEnd={`url(#${uid}-to${v})`} markerStart={a.twoWay ? `url(#${uid}-back${v})` : undefined} />
+            {text && (
+              <g transform={`translate(${label.x} ${label.y})`}>
+                <rect x={-w / 2} y={-7.5} width={w} height={15} rx={7.5} />
+                <text textAnchor="middle" y={3.3}>{text}</text>
+              </g>
+            )}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
 export interface OrgChartProps {
   people: PersonView[];
   held: Map<string, TaskView[]>;
@@ -192,6 +226,9 @@ export interface OrgChartProps {
   focusGroup: string | null;
   touched: Set<string>;
   touchColor: string | null;
+  arrows: Arrow[];
+  /** Cards waiting for the user, shown on the user's box. */
+  asks: number;
   flights: Flight[];
   onFlightDone: (key: string) => void;
   onSelect: (s: Selection) => void;
@@ -295,6 +332,8 @@ export function OrgChart(props: OrgChartProps) {
             const isSel = selected?.type === "person" && selected.id === id;
             const isTouched = selected?.type === "task" && touched.has(id);
             const dimmed = !!focusGroup && !tasks.some((t) => t.groupId === focusGroup) && !isTouched;
+            const asks = p.kind === "user" ? props.asks : 0;
+            const badge = asks || tasks.length;
             const pose = POSE_FOR_STATE[p.state] ?? "idle";
             const label = truncateToWidth(p.stateLabel, n.width - 6, LABEL_FONT);
             const nodeLabel = `${p.name}${p.title ? `, ${p.title}` : ""}: ${p.stateLabel}. ${tasks.length === 1 ? "1 task held" : `${tasks.length} tasks held`}`;
@@ -345,10 +384,10 @@ export function OrgChart(props: OrgChartProps) {
                     )}
                   </g>
                   <Effects />
-                  {tasks.length > 0 && (
-                    <g className="of-badge" transform="translate(-27 -36)" aria-hidden="true">
+                  {badge > 0 && (
+                    <g className={`of-badge${asks ? " of-asks" : ""}`} transform="translate(-27 -36)" aria-hidden="true">
                       <circle r={8.5} />
-                      <text textAnchor="middle" dominantBaseline="central">{tasks.length > 99 ? "99+" : tasks.length}</text>
+                      <text textAnchor="middle" dominantBaseline="central">{badge > 99 ? "99+" : badge}</text>
                     </g>
                   )}
                   <text className="of-nm" textAnchor="middle" y={NAME_Y}>{n.name}</text>
@@ -388,6 +427,7 @@ export function OrgChart(props: OrgChartProps) {
             );
           })}
         </g>
+        <Arrows arrows={props.arrows} layout={layout} uid={uid} />
         <g>
           {flights.map((f) => {
             const a = chipAnchor(f.fromId);
