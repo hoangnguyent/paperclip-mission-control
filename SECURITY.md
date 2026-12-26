@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-24
 
-Giai đoạn hiện tại: **nghiên cứu**; code sản phẩm duy nhất là `plugins/org-flow`. AMC sẽ là nơi điều khiển nhiều agent, nên ai
+Giai đoạn hiện tại: **nghiên cứu**; code sản phẩm: `plugins/org-flow`, `tools/render-station`. AMC sẽ là nơi điều khiển nhiều agent, nên ai
 chiếm được AMC thì chiếm được mọi agent và mọi quyền của chúng trên máy.
 
 ## 1. Threat model
@@ -32,6 +32,9 @@ chiếm được AMC thì chiếm được mọi agent và mọi quyền của c
 - **R7 — Input validation.** Validate schema ở biên; nội dung do agent sinh ra là không tin cậy khi hiển thị (XSS),
   khi ghép vào lệnh, đường dẫn hoặc URL (command injection, path traversal, SSRF).
 - **R8 — Logging.** Che secret trước khi lưu; mặc định không gửi trace hay telemetry ra ngoài máy; có thời hạn lưu.
+- **R10 — Trạm render** (`tools/render-station`, người dùng đồng ý 2026-12-25) là nơi duy nhất agent làm Windows chạy chương trình.
+  Chỉ mở ở `127.0.0.1`, bắt mật khẩu, chỉ nhận tên và tham số chứ không nhận lệnh. Script Blender phải qua bộ lọc, rồi chạy ở mức tin cậy
+  thấp: không ghi được ngoài thư mục tạm, không mở được chương trình con. Không thêm công cụ nhận lệnh tuỳ ý.
 - **R9 — Dependency.** Kiểm uy tín, bảo trì, CVE, license trước khi thêm; khoá version; người dùng đồng ý.
 
 ## 3. Thiết lập máy dev (bắt buộc sau khi clone)
