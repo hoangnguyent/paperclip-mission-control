@@ -9,15 +9,19 @@ Tên cũ là Agent Mission Control; tài liệu vẫn viết tắt là AMC.
 
 | Phần | Trạng thái |
 |---|---|
-| [Plugin Org Flow](plugins/org-flow/README.md) 1.3.0: sơ đồ ai đang làm gì, dải "Waiting for you" (việc đang chờ bạn), mục Flow trong menu | Chạy được trên Paperclip v2026.1221.0 |
+| [Plugin Org Flow](plugins/org-flow/README.md) 1.5.0: sơ đồ ai đang làm gì, mũi tên khi agent chuyển việc cho nhau, khung trả lời câu hỏi và duyệt ngay trên sơ đồ, số token đã dùng, ảnh gấu trúc cho agent | Chạy được trên Paperclip v2026.1221.0 |
+| [Bộ cài cho từng dự án](deploy/README.md): container riêng cho mỗi dự án, hướng dẫn từng bước trên Windows | Đã cài và chạy trọn việc thật trên một máy, chưa thử máy khác |
+| [Trạm render](tools/render-station/README.md): cho agent trong container nhờ Windows chạy Blender và Remotion | Chạy được trên một máy, chỉ cần khi làm video |
+| [Luật chung cho nhóm agent](deploy/agent-rules.md): hỏi rõ Vào và Ra, dùng lại trước, phản biện tự kiểm | Đã dùng ở một nhóm |
 | [Bộ container thử](poc/phase0/README.md): Paperclip và database, ghim phiên bản | Chạy được trên một máy, chỉ mở ở `127.0.0.1` |
-| Chỉ dẫn agent để sơ đồ có đường đi Planning → Dev → QA | Chưa làm |
+| Chỉ dẫn mẫu cho từng agent (ai chuyển việc cho ai) | Chưa có trong repo; mỗi dự án tự viết. Mũi tên chỉ hiện khi agent thật sự chuyển việc |
 | Lớp hạ tầng, khung trao đổi với Planning | Chưa làm |
 
 ## Tài liệu
 
 | Đọc | Để |
 |---|---|
+| [Cài một dự án mới](deploy/README.md) | Cài trên Windows, từ đầu tới lúc chạy task đầu tiên |
 | [Tóm tắt](docs/research/01_EXECUTIVE_SUMMARY.md) | Biết kết luận trong vài phút |
 | [Khuyến nghị cuối](docs/research/10_FINAL_RECOMMENDATION.md) | Xem trả lời 14 câu hỏi |
 | [Mô hình vận hành](docs/research/11_MO_HINH_VAN_HANH.md) | Xem hướng đã thống nhất ngày 2026-12-25 |
