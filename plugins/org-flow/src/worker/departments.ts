@@ -17,29 +17,29 @@ export interface DepartmentNameOverride { lead: string; name: string }
 
 /** Title keywords → department name, checked in this order. */
 const TITLE_RULES: Array<[RegExp, string]> = [
-  [/grafic|graphic|design/, "Graphics"],
-  [/communicat|comunicazion|marketing|social/, "Communications"],
-  [/\b(cio|cto|it)\b|system|sistem|infrastruct|infrastrutt|network|\breti?\b|devops|sysadmin/, "IT and infrastructure"],
-  [/librar|bibliotec|knowledge|archiv|documentation|documentazion/, "Library"],
-  [/financ|finanz|accounting|contabil|\badmin/, "Administration"],
-  [/sales|vendit/, "Sales"],
-  [/engineer|developer|software|svilupp/, "Development"],
-  [/legal/, "Legal"],
-  [/\bhr\b|people|human resources|risorse umane/, "People"],
+  [/grafic|graphic|design/, "Thiết kế"],
+  [/communicat|comunicazion|marketing|social/, "Truyền thông"],
+  [/\b(cio|cto|it)\b|system|sistem|infrastruct|infrastrutt|network|\breti?\b|devops|sysadmin/, "Hạ tầng kỹ thuật"],
+  [/librar|bibliotec|knowledge|archiv|documentation|documentazion/, "Thư viện"],
+  [/financ|finanz|accounting|contabil|\badmin/, "Hành chính"],
+  [/sales|vendit/, "Bán hàng"],
+  [/engineer|developer|software|svilupp/, "Phát triển"],
+  [/legal/, "Pháp lý"],
+  [/\bhr\b|people|human resources|risorse umane/, "Nhân sự"],
 ];
 
 const ROLE_NAMES: Record<string, string> = {
-  designer: "Graphics",
-  cmo: "Communications",
-  cto: "IT and infrastructure",
-  devops: "IT and infrastructure",
-  engineer: "Development",
-  researcher: "Research",
+  designer: "Thiết kế",
+  cmo: "Truyền thông",
+  cto: "Hạ tầng kỹ thuật",
+  devops: "Hạ tầng kỹ thuật",
+  engineer: "Phát triển",
+  researcher: "Nghiên cứu",
 };
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
-/** Name for a department led by `lead`: override, then title keywords, then role, then "<Name>'s team". */
+/** Name for a department led by `lead`: override, then title keywords, then role, then "Nhóm <Name>". */
 export function departmentName(lead: DepartmentAgent, overrides: DepartmentNameOverride[] = []): string {
   const leadName = lead.name.trim().toLowerCase();
   const hit = overrides.find((o) => {
@@ -51,7 +51,7 @@ export function departmentName(lead: DepartmentAgent, overrides: DepartmentNameO
   if (title) for (const [re, name] of TITLE_RULES) if (re.test(title)) return name;
   const byRole = lead.role ? ROLE_NAMES[lead.role.toLowerCase()] : undefined;
   if (byRole) return byRole;
-  return `${firstName(lead.name)}'s team`;
+  return `Nhóm ${firstName(lead.name)}`;
 }
 
 /**
@@ -117,7 +117,7 @@ export function computeDepartments(agents: DepartmentAgent[], overrides: Departm
     }
   }
 
-  // Same name twice → "Graphics · Giulia", "Graphics · Marco".
+  // Same name twice → "Thiết kế · Giulia", "Thiết kế · Marco".
   const counts = new Map<string, number>();
   for (const d of departments) counts.set(d.name, (counts.get(d.name) ?? 0) + 1);
   const leadName = new Map(agents.map((a) => [a.id, a.name]));

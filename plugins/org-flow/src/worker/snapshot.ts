@@ -266,7 +266,7 @@ export function deriveSnapshot(input: DeriveInput): Snapshot {
     if (gid === STANDALONE_GROUP_ID) {
       const counts = countChildren(list.map((t) => t.status));
       groups.push({
-        id: STANDALONE_GROUP_ID, identifier: null, title: "Standalone tasks", color: STANDALONE_COLOR, status: null,
+        id: STANDALONE_GROUP_ID, identifier: null, title: "Việc riêng", color: STANDALONE_COLOR, status: null,
         progress: ratioPercent(counts.done, counts.total), childrenTotal: counts.total, childrenDone: counts.done,
         holderIds: openHolders, updatedAt: lastUpdate,
       });
@@ -277,7 +277,7 @@ export function deriveSnapshot(input: DeriveInput): Snapshot {
     groups.push({
       id: gid,
       identifier: parent?.identifier ?? null,
-      title: parent?.title ?? "Parent task",
+      title: parent?.title ?? "Việc lớn",
       color: colorForGroup(gid),
       status: parent?.status ?? null,
       progress: parent?.status === "done" ? 100 : ratioPercent(counts.done, counts.total),

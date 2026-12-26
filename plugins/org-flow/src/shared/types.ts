@@ -153,7 +153,7 @@ export interface OrgFlowSettings {
 /**
  * A department = the subtree under one direct report of a top-level agent (e.g. the CEO).
  * Paperclip has no department concept: the worker derives it from reportsTo; the name comes from
- * settings.departmentNames, else from the lead's title/role, else "<name>'s team".
+ * settings.departmentNames, else from the lead's title/role, else "Nhóm <name>".
  */
 export interface DepartmentView {
   id: string;            // lead person id

@@ -1,6 +1,9 @@
 # Org Flow (bản của AMC)
 
-Plugin Paperclip vẽ ai đang làm gì, cộng thêm dải **Waiting for you** (chờ bạn): mọi việc đang chờ con người trả lời.
+Plugin Paperclip vẽ ai đang làm gì, cộng thêm dải **Việc chờ bạn**: mọi việc đang chờ con người trả lời.
+
+Từ bản 1.6.0 giao diện **chỉ có tiếng Việt**. Giữ nguyên: tên agent, nội dung agent viết, chữ và thông báo lỗi do Paperclip gửi sang, tên "Flow".
+Các trang khác của Paperclip (Inbox, trang task...) vẫn là tiếng Anh, plugin không đổi được.
 
 ## Nguồn gốc
 
@@ -13,32 +16,33 @@ Plugin Paperclip vẽ ai đang làm gì, cộng thêm dải **Waiting for you** 
 | File | Sửa |
 |---|---|
 | `src/ui/waiting.ts`, `src/ui/useWaiting.ts`, `src/ui/components/WaitingStrip.tsx` | Mới: đọc và hiện danh sách chờ |
-| `src/ui/components/Page.tsx`, `Widget.tsx`, `src/ui/styles.ts` | Gắn dải vào trang và ô Dashboard; link Open có mã công ty |
+| `src/ui/components/Page.tsx`, `Widget.tsx`, `src/ui/styles.ts` | Gắn dải vào trang và ô Dashboard; link Mở có mã công ty |
 | `src/ui/components/Menu.tsx` | Mới: mục "Flow" dưới "New task", kèm nút dự phòng ở thanh trên |
 | `src/ui/components/Avatar.tsx` | Vẽ lại biểu tượng Org Flow (tự vẽ, không lấy của ai) |
 | `src/ui/arrows.ts`, `src/ui/components/OrgChart.tsx` | Mới (1.4.0): mũi tên giữa hai người vừa chuyển việc |
 | `src/ui/answer.ts`, `src/ui/usePasses.ts`, `src/ui/components/AnswerPanel.tsx` | Mới (1.5.0): khung trả lời bên phải, mũi tên hỏi đáp với bạn |
 | `src/ui/tokens.ts`, `src/ui/useTokens.ts` | Mới (1.5.0): số token đã dùng ở góc trái dưới, cộng từ danh sách lượt chạy vì trang Costs bỏ sót lượt bị hủy khi chuyển việc |
 | `src/ui/picture.ts`, `src/ui/pandas/`, `src/ui/components/PicturePicker.tsx` | Mới (1.5.0): agent chưa có ảnh thì Flow tự hiện gấu trúc, mỗi agent một màu (vai trò General mặc áo trắng bạc như ảnh gốc); bấm chọn thì gọi `PUT .../agents/:id/avatar` của Paperclip bằng phiên đăng nhập. Ảnh do người dùng cung cấp, đã cắt và đổi màu |
-| `src/ui/waiting.ts`, `src/ui/presence.ts` | 1.5.0: ô Human luôn hiện, kèm số việc đang chờ |
+| `src/ui/waiting.ts`, `src/ui/presence.ts` | 1.5.0: ô của người dùng luôn hiện, kèm số việc đang chờ |
+| `src/ui`, `src/worker` (nhãn trạng thái, tên nhóm, phần thiết lập), `src/manifest.ts` | 1.6.0: dịch toàn bộ chữ hiện ra sang tiếng Việt |
 | `src/manifest.ts` | Thêm hai chỗ hiện mục Flow và quyền `ui.action.register` |
-| `src/ui/components/Panels.tsx` | Đổi nhãn "Aspettano te" thành "Tasks you hold", vì ô đó chỉ đếm task giao cho bạn |
+| `src/ui/components/Panels.tsx` | Đổi nhãn "Aspettano te" thành "Việc bạn đang giữ", vì ô đó chỉ đếm task giao cho bạn |
 | `package.json`, `tsconfig.json` | Bỏ vitest và các gói không cần; esbuild 0.28.2 (0.27.x có cảnh báo bảo mật) |
 
-`src/worker` giữ nguyên. Quyền duy nhất thêm vào là `ui.action.register` (đặt nút lên giao diện), người dùng đồng ý ngày 2026-12-25.
+`src/worker` chỉ đổi chữ hiển thị (1.6.0). Quyền duy nhất thêm vào là `ui.action.register` (đặt nút lên giao diện), người dùng đồng ý ngày 2026-12-25.
 
-## Dải "Waiting for you"
+## Dải "Việc chờ bạn"
 
 - Đọc `GET /api/companies/:id/attention?all=true&view=all` bằng phiên đăng nhập, mỗi 15 giây và khi quay lại tab.
 - Bấm thẻ hỏi hoặc thẻ xác nhận thì mở khung trả lời bên phải. Loại khác (lượt chạy lỗi, phê duyệt...) mở trang của Paperclip.
-- Đọc lỗi thì báo lỗi, không bao giờ hiện "No messages waiting for approval".
+- Đọc lỗi thì báo lỗi, không bao giờ hiện "Không có việc nào chờ bạn".
 - Số có thể khác Inbox: dải tính cả việc Paperclip chưa gán cho ai.
 - **Không bắt được** câu hỏi agent viết như bình luận thường. Chỉ dẫn agent phải bắt dùng thẻ hỏi.
 
-## Ô Human và khung trả lời
+## Ô "Bạn" và khung trả lời
 
-- Ô Human luôn có trên sơ đồ. Có việc chờ thì hiện số màu đỏ; bấm vào là mở thẻ đầu tiên.
-- Mũi tên giữa agent và Human lấy từ nhật ký hoạt động của Paperclip (300 dòng gần nhất, đọc mỗi 30 giây): agent gửi thẻ, bạn trả lời.
+- Ô "Bạn" luôn có trên sơ đồ. Có việc chờ thì hiện số màu đỏ; bấm vào là mở thẻ đầu tiên.
+- Mũi tên giữa agent và bạn lấy từ nhật ký hoạt động của Paperclip (300 dòng gần nhất, đọc mỗi 30 giây): agent gửi thẻ, bạn trả lời.
 - Câu trả lời gửi qua đúng API mà trang task dùng (`accept`, `reject`, `respond`), bằng phiên đăng nhập của bạn. Plugin **không** xin quyền
   trả lời, nên thiết lập "Human only" vẫn do Paperclip giữ.
 - Không chọn sẵn đáp án, không có phím tắt để đồng ý. Gửi lỗi hay đóng khung thì chữ đã gõ vẫn còn, tới khi tải lại trang.

@@ -55,7 +55,7 @@ function FlowLink({ companyId, className }: { companyId: string | undefined; cla
   const { items, failed } = useWaiting(companyId, MENU_POLL_MS);
   const active = /\/org-flow\/?$/.test(loc?.pathname ?? "");
   const count = items?.length ?? 0;
-  const state = failed ? "could not read what is waiting for you" : count ? `${count} waiting for you` : "";
+  const state = failed ? "không đọc được danh sách việc chờ bạn" : count ? `${count} việc chờ bạn` : "";
   const label = state ? `Flow, ${state}` : "Flow";
   return (
     <a className={`${className}${active ? " of-active" : ""}`} aria-current={active ? "page" : undefined} aria-label={label} title={state || undefined}

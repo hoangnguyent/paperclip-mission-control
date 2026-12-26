@@ -23,7 +23,7 @@ test("picture: sends only the image bytes, returns the stored address, null rese
 
 test("picture: a refusal, or a reply without a stored picture, is an error", async () => {
   await assert.rejects(setPicture("c", "a", "data:,QQ==", reply({ error: "Not allowed" }, 403)), /Not allowed/);
-  await assert.rejects(setPicture("c", "a", "data:,QQ==", reply({})), /did not store/);
+  await assert.rejects(setPicture("c", "a", "data:,QQ==", reply({})), /chưa lưu được/);
 });
 
 test("picture: agents without a picture get different pandas, whatever the order; stored pictures and people stay", () => {
@@ -31,6 +31,6 @@ test("picture: agents without a picture get different pandas, whatever the order
   const out = withPandas([p("c"), p("a"), p("b", "agent", "/api/assets/x/content"), p("u", "user")]);
   assert.deepEqual(out.map((x) => x.customAvatarUrl), [PANDAS[2]!.url, PANDAS[0]!.url, "/api/assets/x/content", null]);
   assert.equal(withPandas([p("a"), p("c"), p("b")])[1]!.customAvatarUrl, PANDAS[2]!.url);
-  assert.equal(withPandas([p("a"), p("g", "agent", null, "general")])[1]!.customAvatarUrl, PANDAS.find((c) => c.name === "Silver")!.url);
+  assert.equal(withPandas([p("a"), p("g", "agent", null, "general")])[1]!.customAvatarUrl, PANDAS.find((c) => c.name === "bạc")!.url);
   assert.deepEqual(out.map((x) => isStored(x.customAvatarUrl)), [false, false, true, false]);
 });

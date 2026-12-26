@@ -12,7 +12,7 @@ const question = {
 
 test("a question shows who asks, what, which task and where to answer", () => {
   assert.deepEqual(parseWaiting({ items: [question] }), [{
-    id: "q1", who: "Planning", text: "Chọn cách nào?", kind: "Question", problem: false,
+    id: "q1", who: "Planning", text: "Chọn cách nào?", kind: "Câu hỏi", problem: false,
     taskCode: "SEL-7", taskTitle: "Tab FEN", href: "/SEL/issues/SEL-7#interaction-x", since: "2026-12-25T00:00:00.000Z",
     answer: { issueId: "i1", cardId: "x" },
   }]);
@@ -35,7 +35,7 @@ test("failures are marked as problems and keep a usable text", () => {
 
 test("an unknown kind is still shown", () => {
   const [i] = parseWaiting({ items: [{ id: "n", sourceKind: "brand_new", whyNow: "Look" }] });
-  assert.equal(i?.kind, "Needs a look");
+  assert.equal(i?.kind, "Cần xem");
   assert.equal(i?.text, "Look");
 });
 
@@ -56,11 +56,11 @@ test("long text is cut", () => {
 
 test("waiting time", () => {
   const now = Date.parse("2026-12-25T10:00:00Z");
-  assert.equal(waitedFor("2026-12-25T09:59:40Z", now), "just now");
-  assert.equal(waitedFor("2026-12-25T09:55:00Z", now), "5 min");
-  assert.equal(waitedFor("2026-12-25T07:55:00Z", now), "2 h 5 min");
-  assert.equal(waitedFor("2026-12-22T09:00:00Z", now), "3 days");
-  assert.equal(waitedFor("2026-12-24T09:00:00Z", now), "1 day");
+  assert.equal(waitedFor("2026-12-25T09:59:40Z", now), "vừa xong");
+  assert.equal(waitedFor("2026-12-25T09:55:00Z", now), "5 phút");
+  assert.equal(waitedFor("2026-12-25T07:55:00Z", now), "2 giờ 5 phút");
+  assert.equal(waitedFor("2026-12-22T09:00:00Z", now), "3 ngày");
+  assert.equal(waitedFor("2026-12-24T09:00:00Z", now), "1 ngày");
   assert.equal(waitedFor("nope", now), "");
 });
 
@@ -74,12 +74,12 @@ test("the user's box is always there and counts the cards", () => {
   const agent = { id: "a", kind: "agent" } as never;
   const two = parseWaiting({ items: [question, { ...question, id: "q9", createdAt: "2026-12-24T00:00:00.000Z" }] });
   const [human, ...rest] = withHuman([agent], "u", two);
-  assert.deepEqual([human!.id, human!.kind, human!.state, human!.stateLabel, human!.stateSince, rest.length], ["user:u", "user", "waiting", "2 waiting for you", "2026-12-24T00:00:00.000Z", 1]);
-  assert.equal(withHuman([agent], "u", [])[0]!.stateLabel, "Nothing waiting");
-  assert.equal(withHuman([agent], null, null)[0]!.stateLabel, "Checking…");
+  assert.deepEqual([human!.id, human!.kind, human!.state, human!.stateLabel, human!.stateSince, rest.length], ["user:u", "user", "waiting", "2 việc chờ bạn", "2026-12-24T00:00:00.000Z", 1]);
+  assert.equal(withHuman([agent], "u", [])[0]!.stateLabel, "Không có gì chờ");
+  assert.equal(withHuman([agent], null, null)[0]!.stateLabel, "Đang kiểm tra…");
   // The worker already sent the user: no second box.
-  const user = { id: "user:u", kind: "user", name: "Board", state: "waiting", stateLabel: "To handle: ANI-1" } as never;
+  const user = { id: "user:u", kind: "user", name: "Board", state: "waiting", stateLabel: "Cần xử lý: ANI-1" } as never;
   assert.equal(withHuman([user, agent], "u", []).length, 2);
-  assert.equal(withHuman([user, agent], "u", [])[0]!.name, "Human");
-  assert.equal(withHuman([user, agent], "u", two)[0]!.stateLabel, "2 waiting for you");
+  assert.equal(withHuman([user, agent], "u", [])[0]!.name, "Bạn");
+  assert.equal(withHuman([user, agent], "u", two)[0]!.stateLabel, "2 việc chờ bạn");
 });

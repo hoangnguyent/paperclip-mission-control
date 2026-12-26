@@ -26,33 +26,33 @@ export const SIM_SLEEP_AFTER_TICKS = 5;
 const MAX_FEED = 100;
 
 const GROUP_POOL: Array<{ title: string; color: string }> = [
-  { title: "New website launch", color: "oklch(58% .19 255)" },
-  { title: "2027 visual identity", color: "oklch(62% .19 300)" },
-  { title: "Sturdier infrastructure", color: "oklch(63% .12 190)" },
-  { title: "Year-end communications", color: "oklch(71% .15 62)" },
-  { title: "Internal knowledge base", color: "oklch(63% .16 145)" },
-  { title: "Access security", color: "oklch(62% .2 18)" },
-  { title: "Document archive", color: "oklch(66% .15 110)" },
-  { title: "Quarterly report", color: "oklch(66% .13 215)" },
+  { title: "Ra mắt trang web mới", color: "oklch(58% .19 255)" },
+  { title: "Bộ nhận diện 2027", color: "oklch(62% .19 300)" },
+  { title: "Hạ tầng vững hơn", color: "oklch(63% .12 190)" },
+  { title: "Truyền thông cuối năm", color: "oklch(71% .15 62)" },
+  { title: "Kho kiến thức nội bộ", color: "oklch(63% .16 145)" },
+  { title: "Bảo mật truy cập", color: "oklch(62% .2 18)" },
+  { title: "Kho lưu tài liệu", color: "oklch(66% .15 110)" },
+  { title: "Báo cáo quý", color: "oklch(66% .13 215)" },
 ];
 
 const TASK_POOL = [
-  "Homepage draft",
-  "Copy review",
-  "Menu icons",
-  "Backup check",
-  "Service inventory",
-  "Glossary of terms",
-  "Release calendar",
-  "Document cover",
-  "Permissions audit",
-  "Decision summary",
-  "Flow diagram",
-  "Test environment trial",
-  "Shared folder cleanup",
-  "Note for the board",
-  "Dependency update",
-  "Feedback collection",
+  "Bản nháp trang chủ",
+  "Duyệt câu chữ",
+  "Biểu tượng menu",
+  "Kiểm tra sao lưu",
+  "Danh sách dịch vụ",
+  "Bảng thuật ngữ",
+  "Lịch phát hành",
+  "Bìa tài liệu",
+  "Rà soát quyền",
+  "Tóm tắt quyết định",
+  "Sơ đồ quy trình",
+  "Chạy thử môi trường",
+  "Dọn thư mục chung",
+  "Ghi chú cho người điều hành",
+  "Cập nhật thư viện",
+  "Thu thập góp ý",
 ];
 
 export interface SimTask {
@@ -127,8 +127,8 @@ export function createSimulation(base: Pick<Snapshot, "people" | "settings" | "c
   let board = people.find((p) => p.kind === "user");
   if (!board) {
     board = {
-      id: "user:sim-board", kind: "user", name: "Human", title: null, role: null, reportsTo: null,
-      paletteId: null, customAvatarUrl: null, agentStatus: null, state: "idle", stateLabel: "No tasks",
+      id: "user:sim-board", kind: "user", name: "Bạn", title: null, role: null, reportsTo: null,
+      paletteId: null, customAvatarUrl: null, agentStatus: null, state: "idle", stateLabel: "Không có việc",
       stateSince: null, activeTaskId: null, lastActivityAt: null, stats: { received24h: 0, passed24h: 0, closed24h: 0 },
     };
     people.unshift(board);
@@ -373,26 +373,26 @@ export function stepSimulation(s: SimState): FeedRecord[] {
 }
 
 /* ---------------- snapshot ---------------- */
-/** Visual state, with the same English labels as the worker (src/worker/presence.ts). */
+/** Visual state, with the same Vietnamese labels as the worker (src/worker/presence.ts). */
 function visual(s: SimState, p: PersonView): { state: VisualState; label: string; active: SimTask | null } {
   const held = heldBy(s, p.id);
   if (p.kind === "user") {
-    if (!held.length) return { state: "idle", label: "No tasks", active: null };
-    return { state: "waiting", label: held.length === 1 ? `To handle: ${held[0]!.identifier}` : `${held.length} tasks to handle`, active: null };
+    if (!held.length) return { state: "idle", label: "Không có việc", active: null };
+    return { state: "waiting", label: held.length === 1 ? `Cần xử lý: ${held[0]!.identifier}` : `${held.length} việc cần xử lý`, active: null };
   }
   const a = activeTaskOf(s, p.id);
-  if (a) return { state: "working", label: `Working on ${a.identifier} · ${a.progress}%`, active: a };
+  if (a) return { state: "working", label: `Đang làm ${a.identifier} · ${a.progress}%`, active: a };
   const rv = held.find((t) => t.status === "in_review");
-  if (rv) return { state: "thinking", label: `Reviewing ${rv.identifier}`, active: rv };
+  if (rv) return { state: "thinking", label: `Đang duyệt ${rv.identifier}`, active: rv };
   if (held.length === 1) {
     const t = held[0]!;
-    const label = t.status === "in_progress" ? `In progress: ${t.identifier} · ${t.progress}%` : t.status === "blocked" ? `Blocked: ${t.identifier}` : `To do: ${t.identifier}`;
+    const label = t.status === "in_progress" ? `Làm dở: ${t.identifier} · ${t.progress}%` : t.status === "blocked" ? `Bị chặn: ${t.identifier}` : `Cần làm: ${t.identifier}`;
     return { state: "idle", label, active: null };
   }
-  if (held.length) return { state: "idle", label: `${held.length} tasks to do`, active: null };
+  if (held.length) return { state: "idle", label: `${held.length} việc cần làm`, active: null };
   const idle = s.tick - (s.emptySince[p.id] ?? 0);
-  if (idle >= SIM_SLEEP_AFTER_TICKS) return { state: "sleepy", label: "Asleep", active: null };
-  return { state: "idle", label: "Idle", active: null };
+  if (idle >= SIM_SLEEP_AFTER_TICKS) return { state: "sleepy", label: "Đang ngủ", active: null };
+  return { state: "idle", label: "Đang rảnh", active: null };
 }
 
 export function simulationSnapshot(s: SimState): Snapshot {

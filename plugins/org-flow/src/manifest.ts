@@ -5,10 +5,10 @@ import { REPORT_PROGRESS_TOOL } from "./worker/tool.js";
 const manifest: PaperclipPluginManifestV1 = {
   id: "franciuto.org-flow",
   apiVersion: 1,
-  version: "1.5.0",
+  version: "1.6.0",
   displayName: "Org Flow",
   description:
-    "Live org chart of the company: who is working on what, progress of tasks grouped by parent task, animated handoffs and an activity feed. Includes the report_progress tool for agents.",
+    "Sơ đồ trực tiếp của nhóm: ai đang làm gì, việc tới đâu, việc được chuyển cho ai, và những gì đang chờ bạn. Kèm công cụ report_progress cho agent.",
   author: "franciuto",
   categories: ["ui"],
   capabilities: [

@@ -21,5 +21,5 @@ test("tokens: a finished run without a figure is counted as unknown, a running o
 });
 
 test("tokens: short figures", () => {
-  assert.deepEqual([0, 999, 1500, 999_499, 999_500, 24_100_000].map(shortCount), ["0", "999", "2k", "999k", "1.0M", "24.1M"]);
+  assert.deepEqual([0, 999, 1500, 999_499, 999_500, 24_100_000].map(shortCount), ["0", "999", "2 nghìn", "999 nghìn", "1,0 triệu", "24,1 triệu"]);
 });

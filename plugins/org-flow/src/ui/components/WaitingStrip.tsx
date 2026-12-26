@@ -5,12 +5,12 @@ import { waitedFor, type WaitingItem } from "../waiting.js";
 
 export function WaitingStrip({ state, nowMs, nav, current, onPick }: { state: WaitingState; nowMs: number; nav: HostNavigation; current: string | null; onPick?: (item: WaitingItem) => void }) {
   const { items, failed } = state;
-  const warning = failed ? <p className="of-wait-err" role="alert">Could not read what is waiting for you, retrying. Check the Inbox for now.</p> : null;
-  if (!items) return warning ?? <p className="of-wait-none">Checking what is waiting for you…</p>;
-  if (!items.length) return warning ?? <p className="of-wait-none">No messages waiting for approval</p>;
+  const warning = failed ? <p className="of-wait-err" role="alert">Không đọc được danh sách việc chờ bạn, đang thử lại. Tạm thời hãy xem ở Inbox.</p> : null;
+  if (!items) return warning ?? <p className="of-wait-none">Đang xem có việc gì chờ bạn…</p>;
+  if (!items.length) return warning ?? <p className="of-wait-none">Không có việc nào chờ bạn</p>;
   return (
-    <section className="of-wait" aria-label="Waiting for you">
-      <h2>Waiting for you <b>{items.length}</b></h2>
+    <section className="of-wait" aria-label="Việc chờ bạn">
+      <h2>Việc chờ bạn <b>{items.length}</b></h2>
       {warning}
       <ul>
         {items.map((i) => {
