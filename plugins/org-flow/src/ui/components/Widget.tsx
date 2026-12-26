@@ -4,6 +4,7 @@ import { DATA_SNAPSHOT, type Snapshot } from "../../shared/types.js";
 import { clampPercent, relativeTime } from "../format.js";
 import { useNow } from "../hooks.js";
 import { activeGroups, isGroupDone, liveCounts } from "../model.js";
+import { withPandas } from "../picture.js";
 import { useStyles } from "../styles.js";
 import { isSnapshot, newerSnapshot } from "../useLive.js";
 import { useWaiting } from "../useWaiting.js";
@@ -46,7 +47,7 @@ export function OrgFlowDashboardWidget({ context }: PluginWidgetProps) {
 
   const groups = activeGroups(snap.groups).slice(0, 4);
   const counts = liveCounts(snap.people, snap.tasks);
-  const agents = snap.people.filter((p) => p.kind === "agent");
+  const agents = withPandas(snap.people).filter((p) => p.kind === "agent");
   return (
     <div className="of-root">
       <div className="of-widget" aria-label="Org Flow, summary">

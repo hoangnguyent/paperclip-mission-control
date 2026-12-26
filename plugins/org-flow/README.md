@@ -19,6 +19,7 @@ Plugin Paperclip vẽ ai đang làm gì, cộng thêm dải **Waiting for you** 
 | `src/ui/arrows.ts`, `src/ui/components/OrgChart.tsx` | Mới (1.4.0): mũi tên giữa hai người vừa chuyển việc |
 | `src/ui/answer.ts`, `src/ui/usePasses.ts`, `src/ui/components/AnswerPanel.tsx` | Mới (1.5.0): khung trả lời bên phải, mũi tên hỏi đáp với bạn |
 | `src/ui/tokens.ts`, `src/ui/useTokens.ts` | Mới (1.5.0): số token đã dùng ở góc trái dưới, cộng từ danh sách lượt chạy vì trang Costs bỏ sót lượt bị hủy khi chuyển việc |
+| `src/ui/picture.ts`, `src/ui/pandas/`, `src/ui/components/PicturePicker.tsx` | Mới (1.5.0): agent chưa có ảnh thì Flow tự hiện gấu trúc, mỗi agent một màu (vai trò General mặc áo trắng bạc như ảnh gốc); bấm chọn thì gọi `PUT .../agents/:id/avatar` của Paperclip bằng phiên đăng nhập. Ảnh do người dùng cung cấp, đã cắt và đổi màu |
 | `src/ui/waiting.ts`, `src/ui/presence.ts` | 1.5.0: ô Human luôn hiện, kèm số việc đang chờ |
 | `src/manifest.ts` | Thêm hai chỗ hiện mục Flow và quyền `ui.action.register` |
 | `src/ui/components/Panels.tsx` | Đổi nhãn "Aspettano te" thành "Tasks you hold", vì ô đó chỉ đếm task giao cho bạn |
