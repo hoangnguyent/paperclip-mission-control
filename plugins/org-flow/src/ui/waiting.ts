@@ -2,10 +2,11 @@
  * AMC addition (not in upstream Org Flow): what is waiting for the human.
  *
  * Source: Paperclip's own attention feed, `GET /api/companies/:id/attention`, read with the signed-in
- * user's session. Read-only: nothing here answers, approves or dismisses.
+ * user's session. Read-only: nothing here answers, approves or dismisses (see answer.ts for that).
  * Titles and questions are written by agents, so everything is validated here and rendered as plain
  * text; links are kept only when they are paths inside Paperclip.
  */
+import type { PersonView } from "../shared/types.js";
 
 export interface WaitingItem {
   id: string;
@@ -21,6 +22,8 @@ export interface WaitingItem {
   taskTitle: string | null;
   href: string | null;
   since: string | null;
+  /** Where the answer goes; null when it is not a card that Org Flow can open. */
+  answer: { issueId: string; cardId: string } | null;
 }
 
 const TEXT_MAX = 300;
@@ -99,9 +102,35 @@ export function parseWaiting(raw: unknown): WaitingItem[] {
       taskTitle: str(task.title),
       href: safePath(subject.href) ?? safePath(task.href),
       since: str(i.createdAt),
+      answer: source === "issue_thread_interaction" && typeof subject.id === "string" && typeof metadata.issueId === "string"
+        ? { issueId: metadata.issueId, cardId: subject.id } : null,
     });
   }
   return out;
+}
+
+/**
+ * The person's box is called "Human", like Paperclip's own "Human only" setting. The worker still says "Board".
+ * An AI that directs the group one day is an agent with a box of its own; it never stands in for this one.
+ */
+export const humanName = (name: string | null | undefined): string => (name ?? "Board").replace(/^Board\b/, "Human");
+
+/**
+ * The user's own box. The worker only sends one while the user holds a task, but agents ask through cards,
+ * so the box is always drawn and says how many cards wait. `items` null: the list could not be read yet.
+ */
+export function withHuman(all: PersonView[], userId: string | null, items: WaitingItem[] | null): PersonView[] {
+  const people = all.map((p) => (p.kind === "user" ? { ...p, name: humanName(p.name) } : p));
+  const n = items?.length ?? 0;
+  const oldest = (items ?? []).map((i) => i.since).filter((s): s is string => !!s).sort()[0] ?? null;
+  const asks = n ? { state: "waiting" as const, stateLabel: n === 1 ? "1 waiting for you" : `${n} waiting for you`, stateSince: oldest } : null;
+  const mine = people.find((p) => p.id === `user:${userId}`) ?? people.find((p) => p.kind === "user");
+  if (mine) return asks ? people.map((p) => (p === mine ? { ...p, ...asks } : p)) : people;
+  return [{
+    id: `user:${userId ?? "board"}`, departmentId: null, kind: "user", name: "Human", title: null, role: null, reportsTo: null, paletteId: null,
+    customAvatarUrl: null, agentStatus: null, activeTaskId: null, lastActivityAt: null, stats: { received24h: 0, passed24h: 0, closed24h: 0 },
+    state: "idle", stateLabel: items ? "Nothing waiting" : "Checking…", stateSince: null, ...asks,
+  }, ...people];
 }
 
 /** "just now", "5 min", "2 h 5 min", "3 days". */

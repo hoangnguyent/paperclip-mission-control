@@ -59,6 +59,9 @@ export function resolveParty(party: Party | undefined, people: Pick<PersonView, 
   const ids = new Set(people.map((p) => p.id));
   if (ids.has(party.id)) return party.id;
   if (party.kind === "user" && ids.has(`user:${party.id}`)) return `user:${party.id}`;
+  // AMC: with a single human box on the chart, that box stands for the board.
+  const users = party.kind === "user" ? people.filter((p) => p.kind === "user") : [];
+  if (users.length === 1) return users[0]!.id;
   return null;
 }
 
