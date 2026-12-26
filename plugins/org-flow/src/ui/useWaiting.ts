@@ -8,6 +8,10 @@ const READ_LIMIT_MS = 15_000;
 /** A list read by one view is shown by all of them, so the menu and the page never disagree for long. */
 const readers = new Set<(companyId: string, items: WaitingItem[]) => void>();
 
+const triggers = new Set<() => void>();
+/** Read the list again now, e.g. right after an answer. */
+export const refreshWaiting = (): void => triggers.forEach((t) => t());
+
 /** `items` null: not read yet. `failed`: the last read failed; `items` then holds the last good list. */
 export interface WaitingState {
   items: WaitingItem[] | null;
@@ -52,12 +56,15 @@ export function useWaiting(companyId: string | undefined, pollMs = WAITING_POLL_
     // Coming back from the answer screen: show the new list at once.
     const onVisible = () => { if (!document.hidden) void read(); };
     const receive = (id: string, items: WaitingItem[]) => { if (id === companyId) setState({ items, failed: false }); };
+    const again = () => void read();
     readers.add(receive);
+    triggers.add(again);
     void read();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       stopped = true;
       readers.delete(receive);
+      triggers.delete(again);
       if (timer) clearTimeout(timer);
       request?.abort();
       document.removeEventListener("visibilitychange", onVisible);

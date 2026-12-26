@@ -17,6 +17,7 @@ import {
 } from "../format.js";
 import { isGroupDone, OTHERS_ID, type LiveCounts } from "../model.js";
 import { resolveParty } from "../presence.js";
+import { humanName } from "../waiting.js";
 import { Avatar } from "./Avatar.js";
 import type { Selection } from "./OrgChart.js";
 
@@ -287,6 +288,8 @@ export function TaskCard(props: {
 }
 
 export function PersonCard(props: {
+  /** Extra controls under the header (the picture picker). */
+  children?: ReactNode;
   person: PersonView;
   held: TaskView[];
   groups: Map<string, GroupView>;
@@ -315,6 +318,7 @@ export function PersonCard(props: {
         </div>
         <button className="of-x" type="button" onClick={props.onClose} aria-label="Close the detail panel (Esc)" data-autofocus>×</button>
       </div>
+      {props.children}
       <div className="of-stats">
         <div><b>{held.length}</b><span>held</span></div>
         <div><b>{p.stats.received24h}</b><span>received 24h</span></div>
@@ -370,8 +374,8 @@ function who(ctx: FeedContext, party: Party | undefined): { person: PersonView |
   const id = resolveParty(party, ctx.people);
   const person = id ? ctx.personById.get(id) : undefined;
   if (person) return { person, name: person.kind === "user" ? person.name : firstName(person.name) };
-  if (party?.name) return { person: undefined, name: party.kind === "user" ? party.name : firstName(party.name) };
-  return { person: undefined, name: party?.kind === "user" ? "Board" : "someone" };
+  if (party?.name) return { person: undefined, name: party.kind === "user" ? humanName(party.name) : firstName(party.name) };
+  return { person: undefined, name: party?.kind === "user" ? "Human" : "someone" };
 }
 
 const SEND_BACK = (r: FeedRecord) => statusRegression(r.statusFrom, r.statusTo) !== null;

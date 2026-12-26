@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHostNavigation, usePluginAction, usePluginToast, type PluginPageProps, type PluginToastFn } from "@paperclipai/plugin-sdk/ui";
 import { ACTION_PING, STANDALONE_COLOR, type FeedRecord, type Party, type PersonView, type Snapshot, type TaskView } from "../../shared/types.js";
+import { arrowsFrom } from "../arrows.js";
 import { chipWidthFor } from "../chips.js";
 import { clockTime, relativeTime, taskCode } from "../format.js";
 import { useNow, usePrefersReducedMotion, useSimulation } from "../hooks.js";
@@ -24,10 +25,18 @@ import {
 } from "../presence.js";
 import { useStyles } from "../styles.js";
 import { useLiveOrgFlow } from "../useLive.js";
+import { usePasses } from "../usePasses.js";
+import { useTokens } from "../useTokens.js";
+import { shortCount, type TokenTotal } from "../tokens.js";
 import { useWaiting } from "../useWaiting.js";
+import { humanName, withHuman, type WaitingItem } from "../waiting.js";
+import type { Draft } from "../answer.js";
+import { AnswerPanel } from "./AnswerPanel.js";
 import { OrgChart, StatusGlyph, type Selection } from "./OrgChart.js";
 import { Drawer, Section, useFillHeight, useFullscreen, useSections } from "./Layout.js";
-import { ActivityFeed, KpiStrip, ParentStrip, PersonCard, QuietStrip, TaskCard, type FeedContext } from "./Panels.js";
+import { ActivityFeed, KpiStrip, ParentStrip, PersonCard, QuietStrip, TaskCard, agentPath, type FeedContext } from "./Panels.js";
+import { withPandas } from "../picture.js";
+import { PicturePicker } from "./PicturePicker.js";
 import { WaitingStrip } from "./WaitingStrip.js";
 
 const FRESH_MS = 2600;
@@ -86,6 +95,24 @@ function PingButton({ companyId }: { companyId: string }) {
   );
 }
 
+/** AMC addition: bottom-left corner. Figures per agent are in the tooltip. */
+function Tokens({ total, nameOf }: { total: TokenTotal | null; nameOf: (id: string) => string }) {
+  if (!total) return null;
+  const more = total.partial ? "+" : "";
+  const title = [
+    "All runs of this group, cancelled ones included. A run in progress is added when it ends.",
+    ...total.byAgent.map((a) => `${nameOf(a.id)}: ${shortCount(a.fresh)} new, ${shortCount(a.cached)} from cache`),
+    ...(total.unknown ? [`${total.unknown} ended without a figure`] : []),
+    ...(total.partial ? ["Only the latest 1000 runs are counted"] : []),
+    "Cancelled runs report less output than they really wrote.",
+  ].join("\n");
+  return (
+    <span className="of-tokens" title={title}>
+      Tokens: <b>{shortCount(total.fresh)}{more}</b> new · <b>{shortCount(total.cached)}{more}</b> from cache
+    </span>
+  );
+}
+
 const ANNOUNCE_GAP_MS = 8000;
 const ANNOUNCE_GAP_SIM_MS = 20_000;
 
@@ -95,6 +122,11 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
   const reduced = usePrefersReducedMotion();
   const realNow = useNow(30_000);
   const waiting = useWaiting(companyId);
+  const passes = usePasses(companyId, (waiting.items ?? []).map((i) => i.id).join());
+  const tokens = useTokens(companyId);
+  /** The card open in the answer panel. Kept here so that it stays when it leaves the list. */
+  const [asked, setAsked] = useState<WaitingItem | null>(null);
+  const drafts = useRef(new Map<string, Draft>()).current;
   const [, setTick] = useState(0);
 
   const [simOn, setSimOn] = useState(false);
@@ -167,7 +199,7 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
     const nameOf = (party: Party | undefined) => {
       const id = resolveParty(party, view.people);
       const p = id ? view.people.find((x) => x.id === id) : undefined;
-      return p?.name ?? party?.name ?? (party?.kind === "user" ? "Board" : "someone");
+      return p?.name ?? (party?.kind === "user" ? humanName(party.name) : party?.name ?? "someone");
     };
     say(`${describeRecord(last, nameOf)}${last.identifier ? `: ${last.identifier}` : ""}${records.length > 1 ? ` (and ${records.length - 1} more ${records.length === 2 ? "event" : "events"})` : ""}`);
     setFresh((prev) => new Set([...prev, ...records.map((r) => r.id)]));
@@ -185,6 +217,7 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
     setOverrides([]);
     setFlights([]);
     setSel(null);
+    setAsked(null);
     setFocusGroup(null);
     setFresh(new Set());
   }, [simOn]);
@@ -218,19 +251,26 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
   const colorOf = useCallback((id: string) => groupById.get(id)?.color ?? STANDALONE_COLOR, [groupById]);
   const titleOf = useCallback((id: string) => groupById.get(id)?.title ?? "", [groupById]);
 
+  // Pictures changed here show at once; the worker reads the agent list again only every minute.
+  const [pictures, setPictures] = useState<ReadonlyMap<string, string | null>>(new Map());
+  const onPicture = useCallback((id: string, url: string | null) => setPictures((m) => new Map(m).set(id, url)), []);
+  const everyone = useMemo(() => {
+    const list = simOn || !base ? base?.people ?? [] : withHuman(base.people, context.userId, waiting.items);
+    return withPandas(pictures.size ? list.map((p) => (pictures.has(p.id) ? { ...p, customAvatarUrl: pictures.get(p.id)! } : p)) : list);
+  }, [base, simOn, context.userId, waiting.items, pictures]);
   // Overrides on top of the snapshot; tasks held by people not on the chart go to "Others".
   const bucket = useMemo(
-    () => bucketUnknownHolders(applyOverrides(base?.tasks ?? [], pruneOverrides(overrides, base?.generatedAt ?? null, nowMs)), base?.people ?? []),
-    [base?.tasks, base?.people, base?.generatedAt, overrides, nowMs],
+    () => bucketUnknownHolders(applyOverrides(base?.tasks ?? [], pruneOverrides(overrides, base?.generatedAt ?? null, nowMs)), everyone),
+    [base?.tasks, everyone, base?.generatedAt, overrides, nowMs],
   );
   const tasks = bucket.tasks;
   const people = useMemo(
     () =>
-      applyFlashes(bucket.others ? [...(base?.people ?? []), bucket.others] : base?.people ?? [], flashes, nowMs).map((p) => {
+      applyFlashes(bucket.others ? [...everyone, bucket.others] : everyone, flashes, nowMs).map((p) => {
         const label = displayLabel(p, displayNow);
         return label === p.stateLabel ? p : { ...p, stateLabel: label };
       }),
-    [base?.people, bucket.others, flashes, nowMs, displayNow],
+    [everyone, bucket.others, flashes, nowMs, displayNow],
   );
   viewRef.current = { people, tasks, colorOf };
   const personById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
@@ -265,6 +305,7 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
   const touched = useMemo(() => touchedBy(selTask), [selTask]);
 
   const feed = useMemo(() => mergeFeed(base?.feed ?? [], simOn ? [] : liveExtra), [base?.feed, liveExtra, simOn]);
+  const arrows = arrowsFrom(simOn ? feed : [...feed, ...passes], people, tasks, displayNow);
   const feedCtx: FeedContext = useMemo(
     () => ({
       people,
@@ -280,7 +321,15 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
   const taskIdOf = useCallback((r: FeedRecord) => findTask(r, tasks)?.id ?? null, [tasks]);
 
   const onFlightDone = useCallback((key: string) => setFlights((prev) => prev.filter((f) => f.key !== key)), []);
-  const select = useCallback((s: Selection | null) => setSel((cur) => (s && cur && cur.type === s.type && cur.id === s.id ? null : s)), []);
+  const cards = simOn ? [] : waiting.items ?? [];
+  const answer = (item: WaitingItem | null) => { setSel(null); setAsked(item); };
+  const select = (s: Selection | null) => {
+    // The user's box opens what waits for the user, in Paperclip's own order.
+    const first = s?.type === "person" && personById.get(s.id)?.kind === "user" ? cards.find((c) => c.answer) ?? cards[0] : undefined;
+    if (first) { answer(asked ? null : first); return; }
+    setAsked(null);
+    setSel((cur) => (s && cur && cur.type === s.type && cur.id === s.id ? null : s));
+  };
 
   const conn = simOn ? { cls: "of-sim", text: "Simulation" } : { cls: live.connection === "live" ? "" : live.connection === "connecting" ? "of-connecting" : "of-offline", text: CONNECTION_LABEL[live.connection] };
 
@@ -317,7 +366,7 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
 
   const sectionIds = ["parents", "kpi", "feed"];
   const allOpen = sectionIds.every((id) => sections.isOpen(id));
-  const closeDetail = () => setSel(null);
+  const closeDetail = () => { setSel(null); setAsked(null); };
 
   return (
     <div className={`of-root${fullscreen.mode === "overlay" ? " of-immersive" : ""}${fullscreen.mode ? " of-fs" : ""}`} ref={rootRef}>
@@ -355,14 +404,14 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
           </div>
         )}
 
-        <WaitingStrip state={waiting} nowMs={Math.max(realNow, nowMs)} nav={nav} />
+        <WaitingStrip state={waiting} nowMs={Math.max(realNow, nowMs)} nav={nav} current={asked?.id ?? null} onPick={simOn ? undefined : (i) => answer(asked?.id === i.id ? null : i)} />
 
         <section
-          className="of-stage"
+          className={`of-stage${asked ? " of-asking" : ""}`}
           aria-label="Org chart with tasks"
           ref={stageRef}
           style={stageHeight ? { height: stageHeight } : undefined}
-          onKeyDown={(ev) => { if (ev.key === "Escape" && sel) { ev.preventDefault(); closeDetail(); } }}
+          onKeyDown={(ev) => { if (ev.key === "Escape" && (sel || asked)) { ev.preventDefault(); closeDetail(); } }}
         >
           {people.length ? (
             <OrgChart
@@ -376,6 +425,8 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
               focusGroup={focusGroup}
               touched={touched}
               touchColor={selTask ? colorOf(selTask.groupId) : null}
+              arrows={arrows}
+              asks={cards.length}
               flights={flights}
               onFlightDone={onFlightDone}
               onSelect={select}
@@ -385,6 +436,7 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
             <p className="of-feed-empty" style={{ padding: 20 }}>No agents in this company.</p>
           )}
           <div className="of-legend">
+            <Tokens total={tokens} nameOf={(id) => live.snapshot?.people.find((p) => p.id === id)?.name ?? "Unknown agent"} />
             {(["todo", "in_progress", "in_review", "blocked"] as const).map((s) => (
               <span key={s}>
                 <svg viewBox="-6 -6 12 12" aria-hidden="true"><StatusGlyph status={s} /></svg>
@@ -394,7 +446,22 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
             <span>The fill is the completion percentage</span>
             <span className="of-hint">Click a person or a task for details</span>
           </div>
-          <Drawer open={!!(selTask || selPerson)} label={selTask ? `Task ${taskCode(selTask)} details` : `${selPerson?.name ?? ""} details`} onClose={closeDetail}>
+          <Drawer open={!!asked} wide label="Answer" onClose={closeDetail}>
+            {asked && (
+              <AnswerPanel
+                key={asked.id}
+                item={asked}
+                others={cards.filter((c) => c.id !== asked.id)}
+                gone={!!waiting.items && !cards.some((c) => c.id === asked.id)}
+                nowMs={Math.max(realNow, nowMs)}
+                nav={nav}
+                drafts={drafts}
+                onPick={answer}
+                onClose={closeDetail}
+              />
+            )}
+          </Drawer>
+          <Drawer open={!asked && !!(selTask || selPerson)} label={selTask ? `Task ${taskCode(selTask)} details` : `${selPerson?.name ?? ""} details`} onClose={closeDetail}>
             {selTask && (
               <TaskCard
                 task={selTask}
@@ -417,7 +484,9 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
                 nav={nav}
                 onClose={closeDetail}
                 onSelect={select}
-              />
+              >
+                {!simOn && agentPath(selPerson) && <PicturePicker key={selPerson.id} companyId={companyId} person={selPerson} onChanged={onPicture} />}
+              </PersonCard>
             )}
           </Drawer>
         </section>
@@ -438,7 +507,7 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
             </Section>
           )}
           <Section id="kpi" title="Now" open={sections.isOpen("kpi")} onToggle={() => sections.toggle("kpi")}>
-            <KpiStrip people={people} counts={counts} onWaiting={users.length ? () => setSel({ type: "person", id: users[0]!.id }) : undefined} />
+            <KpiStrip people={people} counts={counts} onWaiting={users.length ? () => { setAsked(null); setSel({ type: "person", id: users[0]!.id }); } : undefined} />
           </Section>
           <Section id="feed" title="Live activity" meta={feed.length === 1 ? "1 event" : `${feed.length} events`} open={sections.isOpen("feed")} onToggle={() => sections.toggle("feed")}>
             <div className="of-feedbox">

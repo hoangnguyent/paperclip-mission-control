@@ -127,7 +127,7 @@ export function createSimulation(base: Pick<Snapshot, "people" | "settings" | "c
   let board = people.find((p) => p.kind === "user");
   if (!board) {
     board = {
-      id: "user:sim-board", kind: "user", name: "Board", title: "Human operator", role: null, reportsTo: null,
+      id: "user:sim-board", kind: "user", name: "Human", title: null, role: null, reportsTo: null,
       paletteId: null, customAvatarUrl: null, agentStatus: null, state: "idle", stateLabel: "No tasks",
       stateSince: null, activeTaskId: null, lastActivityAt: null, stats: { received24h: 0, passed24h: 0, closed24h: 0 },
     };

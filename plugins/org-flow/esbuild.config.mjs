@@ -7,7 +7,7 @@ const watch = process.argv.includes("--watch");
 const contexts = await Promise.all([
   esbuild.context(presets.esbuild.worker),
   esbuild.context(presets.esbuild.manifest),
-  esbuild.context(presets.esbuild.ui),
+  esbuild.context({ ...presets.esbuild.ui, loader: { ...presets.esbuild.ui.loader, ".webp": "dataurl" } }),
 ]);
 
 if (watch) {

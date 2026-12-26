@@ -16,7 +16,12 @@ Plugin Paperclip vẽ ai đang làm gì, cộng thêm dải **Waiting for you** 
 | `src/ui/components/Page.tsx`, `Widget.tsx`, `src/ui/styles.ts` | Gắn dải vào trang và ô Dashboard; link Open có mã công ty |
 | `src/ui/components/Menu.tsx` | Mới: mục "Flow" dưới "New task", kèm nút dự phòng ở thanh trên |
 | `src/ui/components/Avatar.tsx` | Vẽ lại biểu tượng Org Flow (tự vẽ, không lấy của ai) |
-| `src/manifest.ts` | Bản 1.3.0, thêm hai chỗ hiện mục Flow và quyền `ui.action.register` |
+| `src/ui/arrows.ts`, `src/ui/components/OrgChart.tsx` | Mới (1.4.0): mũi tên giữa hai người vừa chuyển việc |
+| `src/ui/answer.ts`, `src/ui/usePasses.ts`, `src/ui/components/AnswerPanel.tsx` | Mới (1.5.0): khung trả lời bên phải, mũi tên hỏi đáp với bạn |
+| `src/ui/tokens.ts`, `src/ui/useTokens.ts` | Mới (1.5.0): số token đã dùng ở góc trái dưới, cộng từ danh sách lượt chạy vì trang Costs bỏ sót lượt bị hủy khi chuyển việc |
+| `src/ui/picture.ts`, `src/ui/pandas/`, `src/ui/components/PicturePicker.tsx` | Mới (1.5.0): agent chưa có ảnh thì Flow tự hiện gấu trúc, mỗi agent một màu (vai trò General mặc áo trắng bạc như ảnh gốc); bấm chọn thì gọi `PUT .../agents/:id/avatar` của Paperclip bằng phiên đăng nhập. Ảnh do người dùng cung cấp, đã cắt và đổi màu |
+| `src/ui/waiting.ts`, `src/ui/presence.ts` | 1.5.0: ô Human luôn hiện, kèm số việc đang chờ |
+| `src/manifest.ts` | Thêm hai chỗ hiện mục Flow và quyền `ui.action.register` |
 | `src/ui/components/Panels.tsx` | Đổi nhãn "Aspettano te" thành "Tasks you hold", vì ô đó chỉ đếm task giao cho bạn |
 | `package.json`, `tsconfig.json` | Bỏ vitest và các gói không cần; esbuild 0.28.2 (0.27.x có cảnh báo bảo mật) |
 
@@ -25,10 +30,30 @@ Plugin Paperclip vẽ ai đang làm gì, cộng thêm dải **Waiting for you** 
 ## Dải "Waiting for you"
 
 - Đọc `GET /api/companies/:id/attention?all=true&view=all` bằng phiên đăng nhập, mỗi 15 giây và khi quay lại tab.
-- Chỉ đọc. Bấm vào thì mở chỗ trả lời của Paperclip.
+- Bấm thẻ hỏi hoặc thẻ xác nhận thì mở khung trả lời bên phải. Loại khác (lượt chạy lỗi, phê duyệt...) mở trang của Paperclip.
 - Đọc lỗi thì báo lỗi, không bao giờ hiện "No messages waiting for approval".
 - Số có thể khác Inbox: dải tính cả việc Paperclip chưa gán cho ai.
 - **Không bắt được** câu hỏi agent viết như bình luận thường. Chỉ dẫn agent phải bắt dùng thẻ hỏi.
+
+## Ô Human và khung trả lời
+
+- Ô Human luôn có trên sơ đồ. Có việc chờ thì hiện số màu đỏ; bấm vào là mở thẻ đầu tiên.
+- Mũi tên giữa agent và Human lấy từ nhật ký hoạt động của Paperclip (300 dòng gần nhất, đọc mỗi 30 giây): agent gửi thẻ, bạn trả lời.
+- Câu trả lời gửi qua đúng API mà trang task dùng (`accept`, `reject`, `respond`), bằng phiên đăng nhập của bạn. Plugin **không** xin quyền
+  trả lời, nên thiết lập "Human only" vẫn do Paperclip giữ.
+- Không chọn sẵn đáp án, không có phím tắt để đồng ý. Gửi lỗi hay đóng khung thì chữ đã gõ vẫn còn, tới khi tải lại trang.
+- Nút gửi luôn nằm ở đáy khung. Còn thiếu câu nào thì bấm gửi sẽ đưa tới đúng câu đó và viền đỏ.
+- Chỉ báo đã gửi khi Paperclip trả về đúng trạng thái đã ghi nhận.
+- Thẻ xác nhận kèm hành động công cụ, khoá bí mật, quyền git, đánh giá chất lượng hoặc tài liệu đính kèm thì phải trả lời ở trang task,
+  vì khung này không hiện đủ nội dung.
+- Chưa xem được video ngay trong khung.
+
+## Mũi tên giữa các agent
+
+- Mỗi cặp người **chỉ một đường**, dù trả đi trả lại bao nhiêu lần. Có đi có lại thì thành hai đầu, kèm số lần, ví dụ `ANI-3 ×7`.
+- Đầu đặc là chiều của lần gần nhất, đầu rỗng là chiều ngược lại. Đường xanh chạy nét đứt là lần chuyển mới nhất trên cả sơ đồ.
+- Tính cả đổi người giữ task lẫn tạo task mới giao cho người khác. Task còn mở thì giữ đường; đã đóng thì mất sau 30 phút.
+- Chỉ dựa trên 100 sự kiện gần nhất Paperclip gửi cho plugin, nên số lần có thể thấp hơn thực tế khi việc kéo dài.
 
 ## Mục "Flow" trong menu trái
 
@@ -42,7 +67,7 @@ Plugin Paperclip vẽ ai đang làm gì, cộng thêm dải **Waiting for you** 
 Chạy trong container, không cài lên máy. Cần đủ `src/`, `tests/`, `tsconfig.json`; thiếu `tsconfig.json` thì giao diện hỏng khi mở.
 
 ```bash
-npm ci --ignore-scripts --legacy-peer-deps
+npm ci --include=dev --ignore-scripts --legacy-peer-deps
 npm test
 npm run build
 ```
