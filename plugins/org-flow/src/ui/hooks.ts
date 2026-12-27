@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { Translate } from "../shared/i18n/index.js";
 import type { FeedRecord, Snapshot } from "../shared/types.js";
 import { createSimulation, simulationSnapshot, stepSimulation } from "./simulator.js";
 
@@ -32,7 +33,7 @@ export const SIM_TICK_MS = 1000;
  * Runs the simulator on top of the real people of `base` while `enabled`.
  * Each tick produces a fake snapshot and fake records (handed to `onRecords` for animations).
  */
-export function useSimulation(enabled: boolean, base: Snapshot | null, onRecords: (records: FeedRecord[]) => void): Snapshot | null {
+export function useSimulation(enabled: boolean, base: Snapshot | null, onRecords: (records: FeedRecord[]) => void, t: Translate): Snapshot | null {
   const cb = useRef(onRecords);
   cb.current = onRecords;
   const baseRef = useRef(base);
@@ -45,7 +46,7 @@ export function useSimulation(enabled: boolean, base: Snapshot | null, onRecords
       setSnap(null);
       return;
     }
-    const s = createSimulation(b, { seed: (Date.now() % 1_000_003) | 0, nowMs: Date.now() });
+    const s = createSimulation(b, { seed: (Date.now() % 1_000_003) | 0, nowMs: Date.now(), t });
     setSnap(simulationSnapshot(s));
     const id = setInterval(() => {
       const recs = stepSimulation(s);
@@ -53,6 +54,7 @@ export function useSimulation(enabled: boolean, base: Snapshot | null, onRecords
       if (recs.length) cb.current(recs);
     }, SIM_TICK_MS);
     return () => clearInterval(id);
-  }, [enabled, ready, base?.companyId]);
+    // A new language restarts the simulation, so its fake titles and labels follow the page.
+  }, [enabled, ready, base?.companyId, t]);
   return enabled ? snap : null;
 }

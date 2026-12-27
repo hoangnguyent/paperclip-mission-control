@@ -6,7 +6,9 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { MarkdownBlock, type HostNavigation } from "@paperclipai/plugin-sdk/ui";
 import { answersOf, cardsUrl, emptyDraft, parseCard, pick, pickOwn, sendAnswer, type Card, type Draft, type Question, type Verb } from "../answer.js";
+import type { MessageKey } from "../../shared/i18n/index.js";
 import { cardStatusLabel } from "../format.js";
+import { useI18n } from "../i18n.js";
 import { refreshWaiting } from "../useWaiting.js";
 import { waitedFor, type WaitingItem } from "../waiting.js";
 
@@ -23,9 +25,10 @@ export interface AnswerPanelProps {
   onClose: () => void;
 }
 
-const SENT: Record<Verb, string> = { accept: "Đã đồng ý.", reject: "Đã trả lại.", respond: "Đã gửi câu trả lời." };
+const SENT: Record<Verb, MessageKey> = { accept: "answer.sent.accept", reject: "answer.sent.reject", respond: "answer.sent.respond" };
 
 export function AnswerPanel({ item, others, gone, nowMs, nav, drafts, onPick, onClose }: AnswerPanelProps) {
+  const { t } = useI18n();
   const target = item.answer;
   const [card, setCard] = useState<Card | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -44,16 +47,16 @@ export function AnswerPanel({ item, others, gone, nowMs, nav, drafts, onPick, on
     try {
       const res = await fetch(cardsUrl(target.issueId), { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const c = parseCard(await res.json(), target.cardId);
-      if (!c) throw new Error("thẻ không còn nữa");
+      const c = parseCard(await res.json(), target.cardId, t);
+      if (!c) throw new Error(t("answer.cardGone"));
       if (!alive.current) return;
       setCard(c);
       setLoadError(null);
       setDraftState((d) => d ?? emptyDraft(c));
     } catch (err) {
-      if (alive.current) setLoadError(err instanceof Error ? err.message : "lỗi không rõ");
+      if (alive.current) setLoadError(err instanceof Error ? err.message : t("common.unknownError"));
     }
-  }, [target?.issueId, target?.cardId]);
+  }, [target?.issueId, target?.cardId, t]);
   useEffect(() => { void load(); }, [load, gone]);
 
   const send = async (verb: Verb, body: unknown) => {
@@ -63,11 +66,11 @@ export function AnswerPanel({ item, others, gone, nowMs, nav, drafts, onPick, on
     setBusy(true);
     setError(null);
     try {
-      await sendAnswer(target.issueId, target.cardId, verb, body);
+      await sendAnswer(target.issueId, target.cardId, verb, body, t);
       drafts.delete(item.id);
       if (alive.current) setSent(verb);
     } catch (err) {
-      if (alive.current) setError(err instanceof Error ? err.message : "Chưa gửi được câu trả lời.");
+      if (alive.current) setError(err instanceof Error ? err.message : t("answer.sendFailed"));
       // The answer may have arrived although the reply was lost: show the card as it is now.
       await load();
     } finally {
@@ -79,25 +82,25 @@ export function AnswerPanel({ item, others, gone, nowMs, nav, drafts, onPick, on
 
   const task = [item.taskCode, item.taskTitle].filter(Boolean).join(" · ");
   const open = card?.status === "pending" && !sent;
-  const link = item.href ? <a className="of-link" {...nav.linkProps(item.href)}>Mở trang việc</a> : null;
+  const link = item.href ? <a className="of-link" {...nav.linkProps(item.href)}>{t("answer.openTask")}</a> : null;
   /** The form shows the link beside its own buttons. */
   const form = open && !!draft && card.kind !== "other";
   return (
     <div className="of-card of-ask">
       <div className="of-card-top">
         <div style={{ minWidth: 0 }}>
-          <div className="of-meta"><b>{item.kind}</b>{item.who ? ` từ ${item.who}` : ""} · {waitedFor(item.since, nowMs)}</div>
-          <h3>{card?.title ?? item.text}</h3>
+          <div className="of-meta"><b>{t(item.kind)}</b>{item.who ? ` ${t("answer.from", { who: item.who })}` : ""} · {waitedFor(item.since, nowMs, t)}</div>
+          <h3>{card?.title ?? (item.text || t("waiting.noText"))}</h3>
           {task ? <div className="of-meta">{task}</div> : null}
         </div>
-        <button className="of-x" type="button" onClick={onClose} aria-label="Đóng khung trả lời (Esc)" data-autofocus>×</button>
+        <button className="of-x" type="button" onClick={onClose} aria-label={t("answer.close")} data-autofocus>×</button>
       </div>
 
-      {sent ? <p className="of-ask-ok" role="status">{SENT[sent]}</p> : null}
-      {!target && item.text !== card?.title ? <p className="of-ask-note">Việc này xử lý ở trang riêng của nó.</p> : null}
-      {target && !card && !loadError ? <p className="of-meta" aria-busy="true">Đang đọc thẻ…</p> : null}
-      {loadError ? <p className="of-ask-err" role="alert">Không đọc được thẻ: {loadError}. <button type="button" className="of-mini" onClick={() => void load()}>Thử lại</button></p> : null}
-      {card && !open && !sent ? <p className="of-ask-note" role="status">Thẻ này không còn chờ nữa: {cardStatusLabel(card.status)}.</p> : null}
+      {sent ? <p className="of-ask-ok" role="status">{t(SENT[sent])}</p> : null}
+      {!target && item.text !== card?.title ? <p className="of-ask-note">{t("answer.ownPage")}</p> : null}
+      {target && !card && !loadError ? <p className="of-meta" aria-busy="true">{t("answer.reading")}</p> : null}
+      {loadError ? <p className="of-ask-err" role="alert">{t("answer.readFailed", { error: loadError })} <button type="button" className="of-mini" onClick={() => void load()}>{t("common.retry")}</button></p> : null}
+      {card && !open && !sent ? <p className="of-ask-note" role="status">{t("answer.notWaiting", { status: cardStatusLabel(card.status, t) })}</p> : null}
 
       {card && !sent ? (
         <>
@@ -105,7 +108,7 @@ export function AnswerPanel({ item, others, gone, nowMs, nav, drafts, onPick, on
           {card.details ? <div className="of-ask-md"><MarkdownBlock content={card.details} /></div> : null}
           {open && draft && card.kind === "confirm" ? <Confirm card={card} draft={draft} setDraft={setDraft} busy={busy} error={error} send={send} link={link} /> : null}
           {open && draft && card.kind === "questions" ? <Questions card={card} draft={draft} setDraft={setDraft} busy={busy} error={error} send={send} link={link} /> : null}
-          {open && card.kind === "other" ? <p className="of-ask-note">Loại thẻ này có thêm nội dung ở trang việc. Bạn hãy trả lời ở đó.</p> : null}
+          {open && card.kind === "other" ? <p className="of-ask-note">{t("answer.otherKind")}</p> : null}
           {!open && error ? <p className="of-ask-err" role="alert">{error}</p> : null}
         </>
       ) : null}
@@ -114,9 +117,9 @@ export function AnswerPanel({ item, others, gone, nowMs, nav, drafts, onPick, on
 
       {others.length ? (
         <div className="of-ask-more">
-          <h4>Cũng đang chờ</h4>
+          <h4>{t("answer.alsoWaiting")}</h4>
           {others.map((o) => (
-            <button key={o.id} type="button" onClick={() => onPick(o)}><b>{o.kind}</b> {o.who ? `${o.who}: ` : ""}{o.text}</button>
+            <button key={o.id} type="button" onClick={() => onPick(o)}><b>{t(o.kind)}</b> {o.who ? `${o.who}: ` : ""}{o.text || t("waiting.noText")}</button>
           ))}
         </div>
       ) : null}
@@ -127,6 +130,7 @@ export function AnswerPanel({ item, others, gone, nowMs, nav, drafts, onPick, on
 interface FormProps { card: Card; draft: Draft; setDraft: (d: Draft) => void; busy: boolean; error: string | null; send: (verb: Verb, body: unknown) => Promise<void>; link: ReactNode }
 
 function Confirm({ card, draft, setDraft, busy, error, send, link }: FormProps) {
+  const { t } = useI18n();
   const id = useId();
   const reason = draft.reason.trim();
   const problem = error ? <p className="of-ask-err" role="alert">{error}</p> : null;
@@ -135,7 +139,7 @@ function Confirm({ card, draft, setDraft, busy, error, send, link }: FormProps) 
       <div className="of-ask-foot">
         {problem}
         <div className="of-ask-btns">
-          <button type="button" className="of-go" disabled={busy} onClick={() => void send("accept", {})}>{busy ? "Đang gửi…" : card.acceptLabel}</button>
+          <button type="button" className="of-go" disabled={busy} onClick={() => void send("accept", {})}>{busy ? t("answer.sending") : card.acceptLabel}</button>
           <button type="button" className="of-btn" disabled={busy} onClick={() => (card.canExplain ? setDraft({ ...draft, rejecting: true }) : void send("reject", {}))}>{card.rejectLabel}{card.canExplain ? "…" : ""}</button>
           {link}
         </div>
@@ -144,12 +148,12 @@ function Confirm({ card, draft, setDraft, busy, error, send, link }: FormProps) 
   }
   return (
     <div className="of-ask-foot">
-      <label htmlFor={id}>Lý do{card.mustExplain ? "" : " (không bắt buộc)"}</label>
+      <label htmlFor={id}>{card.mustExplain ? t("answer.reason") : t("answer.reasonOptional")}</label>
       <textarea id={id} rows={4} maxLength={4000} autoFocus value={draft.reason} placeholder={card.reasonHint} onChange={(ev) => setDraft({ ...draft, reason: ev.target.value })} />
       {problem}
       <div className="of-ask-btns">
-        <button type="button" className="of-go of-no" disabled={busy || (card.mustExplain && !reason)} onClick={() => void send("reject", reason ? { reason } : {})}>{busy ? "Đang gửi…" : `Gửi: ${card.rejectLabel}`}</button>
-        <button type="button" className="of-btn" disabled={busy} onClick={() => setDraft({ ...draft, rejecting: false })}>Quay lại</button>
+        <button type="button" className="of-go of-no" disabled={busy || (card.mustExplain && !reason)} onClick={() => void send("reject", reason ? { reason } : {})}>{busy ? t("answer.sending") : t("answer.sendReject", { label: card.rejectLabel })}</button>
+        <button type="button" className="of-btn" disabled={busy} onClick={() => setDraft({ ...draft, rejecting: false })}>{t("answer.back")}</button>
         {link}
       </div>
     </div>
@@ -157,7 +161,8 @@ function Confirm({ card, draft, setDraft, busy, error, send, link }: FormProps) 
 }
 
 function Questions({ card, draft, setDraft, busy, error, send, link }: FormProps) {
-  const { answers, open, blocked, stuckAt } = answersOf(card, draft);
+  const { t } = useI18n();
+  const { answers, open, blocked, stuckAt } = answersOf(card, draft, t);
   const form = useRef<HTMLFormElement>(null);
   /** Pressed too early: the button stays usable and leads to the question that is missing. */
   const [pressed, setPressed] = useState(false);
@@ -174,14 +179,15 @@ function Questions({ card, draft, setDraft, busy, error, send, link }: FormProps
       ))}
       <div className="of-ask-foot">
         {error ? <p className="of-ask-err" role="alert">{error}</p> : null}
-        <p className={blocked && pressed ? "of-ask-err" : "of-meta"} aria-live="polite">{blocked ?? (open ? `Còn ${open}/${answers.length} câu để trống; vẫn gửi được.` : "Đã trả lời đủ.")}</p>
-        <div className="of-ask-btns"><button type="submit" className="of-go" disabled={busy}>{busy ? "Đang gửi…" : "Gửi trả lời"}</button>{link}</div>
+        <p className={blocked && pressed ? "of-ask-err" : "of-meta"} aria-live="polite">{blocked ?? (open ? t("answer.leftOpen", { open, total: answers.length }) : t("answer.allAnswered"))}</p>
+        <div className="of-ask-btns"><button type="submit" className="of-go" disabled={busy}>{busy ? t("answer.sending") : t("answer.sendAnswers")}</button>{link}</div>
       </div>
     </form>
   );
 }
 
 function QuestionField({ q, n, draft, setDraft, disabled, stuck }: { q: Question; n: number | null; draft: Draft; setDraft: (d: Draft) => void; disabled: boolean; stuck: boolean }) {
+  const { t } = useI18n();
   const name = useId();
   const type = q.mode === "multi" ? "checkbox" : "radio";
   const picked = draft.picked[q.id] ?? [];
@@ -194,13 +200,13 @@ function QuestionField({ q, n, draft, setDraft, disabled, stuck }: { q: Question
   );
   return (
     <fieldset disabled={disabled} className={stuck ? "of-stuck" : undefined}>
-      <legend>{n ? `${n}. ` : ""}{q.prompt}{q.required ? <span className="of-req"> (bắt buộc)</span> : null}</legend>
+      <legend>{n ? `${n}. ` : ""}{q.prompt}{q.required ? <span className="of-req"> {t("answer.required")}</span> : null}</legend>
       {q.help ? <p className="of-meta">{q.help}</p> : null}
-      {q.mode === "multi" ? <p className="of-meta">Chọn bao nhiêu ý cũng được.</p> : null}
+      {q.mode === "multi" ? <p className="of-meta">{t("answer.chooseAny")}</p> : null}
       {q.options.map((o) => (
         <label key={o.id} className="of-opt">
           <input type={type} name={name} checked={picked.includes(o.id)} onChange={() => setDraft(pick(draft, q, o.id))} />
-          <span>{o.label}{o.recommended ? <em> · nên chọn</em> : null}{o.description ? <small>{o.description}</small> : null}</span>
+          <span>{o.label}{o.recommended ? <em> · {t("answer.recommended")}</em> : null}{o.description ? <small>{o.description}</small> : null}</span>
         </label>
       ))}
       {q.custom ? (
@@ -209,10 +215,10 @@ function QuestionField({ q, n, draft, setDraft, disabled, stuck }: { q: Question
             <input type={type} name={name} checked={own} onChange={(ev) => setDraft(pickOwn(draft, q, ev.target.checked))} />
             <span>{q.custom.label}</span>
           </label>
-          {own ? text(q.custom.label, q.custom.hint || "Câu trả lời của bạn") : null}
+          {own ? text(q.custom.label, q.custom.hint || t("answer.yourAnswer")) : null}
         </>
       ) : null}
-      {q.mode === "text" ? text(q.prompt, "Câu trả lời của bạn") : null}
+      {q.mode === "text" ? text(q.prompt, t("answer.yourAnswer")) : null}
     </fieldset>
   );
 }

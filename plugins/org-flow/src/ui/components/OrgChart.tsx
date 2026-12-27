@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { POSE_FOR_STATE, type PersonView, type TaskView } from "../../shared/types.js";
 import { CHIP_CODE_X, CHIP_H, CHIP_PAD_R, chipCodeRoom, chipCodeWidth } from "../chips.js";
 import { clampPercent, poseUrl, statusLabel, taskCode, tint, truncateToWidth } from "../format.js";
+import { useI18n } from "../i18n.js";
 import { CHIPS_TOP, DEPT_LABEL_INSET, DEPT_LABEL_Y, LABEL_FONT, NAME_Y, STATE_Y, TITLE_Y, type OrgLayout } from "../layout.js";
 import { OTHERS_ID } from "../model.js";
 import { rovingNext } from "../poll.js";
@@ -87,9 +88,10 @@ interface ChipProps {
 }
 
 export function Chip({ task, x, y, w, color, groupTitle, selected, dim, onSelect, tabIndex = 0, onFocusItem }: ChipProps) {
+  const { t } = useI18n();
   const pct = clampPercent(task.progress);
   const code = taskCode(task);
-  const label = `${code} · ${task.title} — ${statusLabel(task.status)}, ${pct}%${groupTitle ? ` · ${groupTitle}` : ""}`;
+  const label = `${code} · ${task.title} — ${statusLabel(task.status, t)}, ${pct}%${groupTitle ? ` · ${groupTitle}` : ""}`;
   const pick = () => onSelect({ type: "task", id: task.id });
   return (
     <g
@@ -238,6 +240,7 @@ export interface OrgChartProps {
 
 export function OrgChart(props: OrgChartProps) {
   const { people, held, layout, chipW, selected, focusGroup, touched, touchColor, flights, onSelect } = props;
+  const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   // Roving tabindex: the chart is ONE tab stop; arrow keys / Home / End move between people and
@@ -306,7 +309,7 @@ export function OrgChart(props: OrgChartProps) {
   return (
     <>
     <div className="of-scroll" ref={scrollRef}>
-      <svg ref={svgRef} className="of-org" width={W} height={H} viewBox={`0 0 ${layout.width} ${layout.height}`} role="group" aria-label={`${props.ariaLabel}. Dùng phím mũi tên để đi qua từng người và từng việc, Enter để xem chi tiết.`} onKeyDown={onChartKey}>
+      <svg ref={svgRef} className="of-org" width={W} height={H} viewBox={`0 0 ${layout.width} ${layout.height}`} role="group" aria-label={`${props.ariaLabel}. ${t("chart.keysHint")}`} onKeyDown={onChartKey}>
         <g aria-hidden="true">
           {layout.boxes.map((b) => (
             <g key={b.id} className="of-dept">
@@ -336,7 +339,7 @@ export function OrgChart(props: OrgChartProps) {
             const badge = asks || tasks.length;
             const pose = POSE_FOR_STATE[p.state] ?? "idle";
             const label = truncateToWidth(p.stateLabel, n.width - 6, LABEL_FONT);
-            const nodeLabel = `${p.name}${p.title ? `, ${p.title}` : ""}: ${p.stateLabel}. Đang giữ ${tasks.length} việc`;
+            const nodeLabel = `${p.name}${p.title ? `, ${p.title}` : ""}: ${p.stateLabel}. ${t("chart.tasksHeld", { count: tasks.length })}`;
             const pick = () => onSelect({ type: "person", id });
             const half = n.width / 2;
             const clipId = `of-clip-${uid}-${layout.ids.indexOf(id)}`;
@@ -418,7 +421,7 @@ export function OrgChart(props: OrgChartProps) {
                     })}
                     {n.chips.more && (
                       <text className="of-more" x={n.chips.more.x + 4} y={n.chips.more.y + 12.5}>
-                        {`+${n.chips.more.count} việc`}
+                        {t("chart.more", { count: n.chips.more.count })}
                       </text>
                     )}
                   </g>
@@ -438,7 +441,7 @@ export function OrgChart(props: OrgChartProps) {
         </g>
       </svg>
     </div>
-    {avail > 0 && layout.width * scale > avail + 4 && <p className="of-scrollhint">Kéo ngang để xem hết sơ đồ</p>}
+    {avail > 0 && layout.width * scale > avail + 4 && <p className="of-scrollhint">{t("chart.scrollHint")}</p>}
     </>
   );
 }

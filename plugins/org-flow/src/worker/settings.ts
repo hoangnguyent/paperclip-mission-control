@@ -2,9 +2,11 @@
  * Plugin settings: JSON Schema for the manifest, defaults and validation.
  */
 
+import { DEFAULT_LANGUAGE, isLanguageSetting, LANGUAGE_OPTIONS } from "../shared/i18n/index.js";
 import type { OrgFlowSettings } from "../shared/types.js";
 
 export const DEFAULT_SETTINGS: OrgFlowSettings = {
+  language: DEFAULT_LANGUAGE,
   sleepAfterMinutes: 15,
   keepClosedHours: 24,
   enableSimulation: true,
@@ -20,40 +22,49 @@ const LIMITS = {
 
 export const INSTANCE_CONFIG_SCHEMA = {
   type: "object",
+  // Required, so Paperclip's dropdown has no "None" row; the form fills in the default.
+  required: ["language"],
   properties: {
+    language: {
+      type: "string",
+      title: "Language",
+      description: "Language of the Org Flow page, dashboard card and menu. Names and texts written by agents, and Paperclip's own pages, stay as they are.",
+      enum: LANGUAGE_OPTIONS.map((o) => o.value),
+      default: DEFAULT_LANGUAGE,
+    },
     sleepAfterMinutes: {
       type: "integer",
-      title: "Số phút trước khi \"ngủ\"",
-      description: "Agent không có việc mở và không hoạt động trong số phút này sẽ hiện là đang ngủ.",
+      title: "Minutes before \"asleep\"",
+      description: "An agent with no open tasks and no activity for this many minutes is shown as asleep.",
       default: DEFAULT_SETTINGS.sleepAfterMinutes,
       minimum: LIMITS.sleepAfterMinutes.min,
       maximum: LIMITS.sleepAfterMinutes.max,
     },
     keepClosedHours: {
       type: "integer",
-      title: "Số giờ còn hiện việc đã đóng",
-      description: "Việc đã đóng (xong hoặc hủy) còn hiện trên sơ đồ trong bao nhiêu giờ.",
+      title: "Hours closed tasks stay visible",
+      description: "For how many hours closed tasks (done or cancelled) stay visible in the org chart.",
       default: DEFAULT_SETTINGS.keepClosedHours,
       minimum: LIMITS.keepClosedHours.min,
       maximum: LIMITS.keepClosedHours.max,
     },
     enableSimulation: {
       type: "boolean",
-      title: "Hiện nút \"Mô phỏng\"",
-      description: "Cho phép chạy thử bằng dữ liệu giả ngay trên trang (không ghi gì vào Paperclip).",
+      title: "Show the \"Simulation\" switch",
+      description: "Lets you start a simulation with fake data from the page (nothing is written to Paperclip).",
       default: DEFAULT_SETTINGS.enableSimulation,
     },
     departmentNames: {
       type: "array",
-      title: "Tên các nhóm",
-      description: "Không bắt buộc. Nhóm là những agent dưới quyền mỗi người báo cáo trực tiếp cho agent cao nhất; tên nhóm lấy theo chức danh và vai trò của trưởng nhóm. Muốn đổi thì ghi trưởng nhóm (tên hoặc id) và tên cần hiện.",
+      title: "Department names",
+      description: "Optional. A department is the group under each direct report of the top-level agent (e.g. the CEO); its name is derived from the lead's title and role, in the page's language. Here you can override it: give the lead (agent name or id) and the name to show, which is shown as written in every language.",
       default: [],
       items: {
         type: "object",
         required: ["lead", "name"],
         properties: {
-          lead: { type: "string", title: "Trưởng nhóm", description: "Tên hoặc id của agent đứng đầu nhóm." },
-          name: { type: "string", title: "Tên nhóm", description: "Tên hiện trên sơ đồ (ví dụ: Thiết kế).", maxLength: DEPARTMENT_NAME_MAX },
+          lead: { type: "string", title: "Lead", description: "Name or id of the agent who leads the department (e.g. Giulia Bennett)." },
+          name: { type: "string", title: "Department name", description: "Name shown in the org chart (e.g. Graphics).", maxLength: DEPARTMENT_NAME_MAX },
         },
       },
     },
@@ -87,6 +98,7 @@ export function resolveSettings(raw: Record<string, unknown> | null | undefined)
   const sleep = intIn(r.sleepAfterMinutes, LIMITS.sleepAfterMinutes.min, LIMITS.sleepAfterMinutes.max);
   const keep = intIn(r.keepClosedHours, LIMITS.keepClosedHours.min, LIMITS.keepClosedHours.max);
   return {
+    language: isLanguageSetting(r.language) ? r.language : DEFAULT_SETTINGS.language,
     sleepAfterMinutes: sleep ?? DEFAULT_SETTINGS.sleepAfterMinutes,
     keepClosedHours: keep ?? DEFAULT_SETTINGS.keepClosedHours,
     enableSimulation: typeof r.enableSimulation === "boolean" ? r.enableSimulation : DEFAULT_SETTINGS.enableSimulation,
@@ -105,6 +117,9 @@ export function validateSettings(raw: Record<string, unknown> | null | undefined
     if (typeof v !== "number" || !Number.isInteger(v)) errors.push(`${key} must be an integer.`);
     else if (v < min || v > max) errors.push(`${key} must be between ${min} and ${max}.`);
   };
+  if (r.language !== undefined && r.language !== null && !isLanguageSetting(r.language)) {
+    errors.push(`language must be one of: ${LANGUAGE_OPTIONS.map((o) => o.value).join(", ")}.`);
+  }
   checkInt("sleepAfterMinutes");
   checkInt("keepClosedHours");
   if (r.enableSimulation !== undefined && typeof r.enableSimulation !== "boolean") errors.push("enableSimulation must be true or false.");

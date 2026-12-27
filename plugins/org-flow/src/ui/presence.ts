@@ -3,12 +3,13 @@
  * without waiting for the next snapshot:
  * - flashes: short-lived visual state overrides on people (received → listening,
  *   done → success, sent back / failed → confused, run started → working); labels use the same
- *   Vietnamese wording as the worker (src/worker/presence.ts) so a flash and the following snapshot
- *   say the same thing;
+ *   wording as the worker (src/worker/presence.ts) so a flash and the following snapshot
+ *   say the same thing (the worker still speaks Vietnamese until it sends keys);
  * - task overrides: the task jumps to its new holder / status / percent until a snapshot
  *   generated after the event replaces it;
  * - flights: a handoff between two people on the chart makes the chip fly.
  */
+import type { Translate } from "../shared/i18n/index.js";
 import type { FeedRecord, Party, PersonView, TaskView, VisualState } from "../shared/types.js";
 import { statusRegression } from "./format.js";
 
@@ -82,11 +83,12 @@ export function effectsOfRecord(
   people: PersonView[],
   tasks: TaskView[],
   nowMs: number,
+  t: Translate,
   flightMs = FLIGHT_MS,
 ): RecordEffects {
   const out: RecordEffects = { flashes: [], override: null, flight: null };
   const task = findTask(rec, tasks);
-  const code = rec.identifier ?? task?.identifier ?? "một việc";
+  const code = rec.identifier ?? task?.identifier ?? t("presence.aTask");
   const kindOf = (id: string) => people.find((p) => p.id === id)?.kind ?? "agent";
   const flash = (personId: string | null, state: VisualState | null, label: string, delay = 0, ms = FLASH_MS) => {
     if (!personId) return;
@@ -108,10 +110,10 @@ export function effectsOfRecord(
       const flies = !!(task && fromId && toId && fromId !== toId);
       if (flies) out.flight = { taskId: task!.id, fromId: fromId!, toId: toId! };
       const delay = flies ? flightMs : 0;
-      if (toId && kindOf(toId) === "user") flash(toId, "waiting", `Cần xử lý: ${code}`, delay);
-      else if (isSendBack(rec.statusFrom, rec.statusTo)) flash(toId, "confused", `Bị trả lại: ${code}`, delay);
-      else if (rec.statusTo === "in_review") flash(toId, "listening", `Đang duyệt ${code}`, delay);
-      else flash(toId, "listening", `Đã nhận ${code}`, delay);
+      if (toId && kindOf(toId) === "user") flash(toId, "waiting", t("presence.toHandle", { ref: code }), delay);
+      else if (isSendBack(rec.statusFrom, rec.statusTo)) flash(toId, "confused", t("presence.sentBack", { ref: code }), delay);
+      else if (rec.statusTo === "in_review") flash(toId, "listening", t("presence.reviewing", { ref: code }), delay);
+      else flash(toId, "listening", t("presence.received", { ref: code }), delay);
       break;
     }
     case "status": {
@@ -121,23 +123,23 @@ export function effectsOfRecord(
       }
       const holder = task?.holderId ?? resolveParty(rec.actor, people);
       if (rec.statusTo === "done") {
-        flash(holder, "success", `Đã xong ${code}`, 0, SUCCESS_FLASH_MS);
+        flash(holder, "success", t("presence.closed", { ref: code }), 0, SUCCESS_FLASH_MS);
         const actor = resolveParty(rec.actor, people);
-        if (actor && actor !== holder) flash(actor, "success", `Đã xong ${code}`, 0, SUCCESS_FLASH_MS);
-      } else if (isSendBack(rec.statusFrom, rec.statusTo)) flash(holder, "confused", `Bị trả lại: ${code}`);
-      else if (rec.statusTo === "blocked") flash(holder, "confused", `Bị chặn: ${code}`);
-      else if (rec.statusTo === "in_review") flash(holder, "thinking", `Đang duyệt ${code}`);
+        if (actor && actor !== holder) flash(actor, "success", t("presence.closed", { ref: code }), 0, SUCCESS_FLASH_MS);
+      } else if (isSendBack(rec.statusFrom, rec.statusTo)) flash(holder, "confused", t("presence.sentBack", { ref: code }));
+      else if (rec.statusTo === "blocked") flash(holder, "confused", t("presence.blocked", { ref: code }));
+      else if (rec.statusTo === "in_review") flash(holder, "thinking", t("presence.reviewing", { ref: code }));
       break;
     }
     case "created": {
       const toId = resolveParty(rec.to, people);
-      if (toId && kindOf(toId) === "user") flash(toId, "waiting", `Cần xử lý: ${code}`);
-      else flash(toId, "listening", `Đã nhận ${code}`);
+      if (toId && kindOf(toId) === "user") flash(toId, "waiting", t("presence.toHandle", { ref: code }));
+      else flash(toId, "listening", t("presence.received", { ref: code }));
       break;
     }
     case "run_started": {
       const id = resolveParty(rec.actor, people);
-      const label = task ? `Đang làm ${code}` : "Đang làm việc";
+      const label = task ? t("presence.workingOn", { ref: code }) : t("presence.working");
       flash(id, "working", label, 0, WORKING_FLASH_MS);
       break;
     }
@@ -145,7 +147,7 @@ export function effectsOfRecord(
       flash(resolveParty(rec.actor, people), null, "", 0, 0);
       break;
     case "run_failed":
-      flash(resolveParty(rec.actor, people), "confused", `Lượt chạy lỗi${task || rec.identifier ? ` · ${code}` : ""}`);
+      flash(resolveParty(rec.actor, people), "confused", task || rec.identifier ? t("presence.runFailedOn", { ref: code }) : t("presence.runFailed"));
       break;
     case "progress": {
       if (task && rec.percent != null) {
@@ -226,36 +228,36 @@ export function applyOverrides(tasks: TaskView[], overrides: TaskOverride[]): Ta
   });
 }
 
-/** Short Vietnamese sentence for a feed record, used in aria-labels and tests. */
-export function describeRecord(rec: FeedRecord, nameOf: (p: Party | undefined) => string): string {
+/** Short sentence for a feed record, used in aria-labels and tests. */
+export function describeRecord(rec: FeedRecord, nameOf: (p: Party | undefined) => string, t: Translate): string {
   const from = nameOf(rec.from);
   const to = nameOf(rec.to);
   const actor = nameOf(rec.actor);
   switch (rec.kind) {
     case "handoff":
-      if (statusRegression(rec.statusFrom, rec.statusTo) === "reopen") return `${from} mở lại việc và giao cho ${to}`;
-      if (isSendBack(rec.statusFrom, rec.statusTo)) return `${from} trả việc lại cho ${to}`;
-      if (rec.statusTo === "in_review") return `${from} chuyển việc cho ${to} duyệt`;
-      if (rec.statusTo === "blocked") return `${from} xin ${to} quyết định`;
-      return `${from} chuyển việc cho ${to}`;
+      if (statusRegression(rec.statusFrom, rec.statusTo) === "reopen") return t("describe.reopenedTo", { from, to });
+      if (isSendBack(rec.statusFrom, rec.statusTo)) return t("describe.sentBackTo", { from, to });
+      if (rec.statusTo === "in_review") return t("describe.toReview", { from, to });
+      if (rec.statusTo === "blocked") return t("describe.askDecision", { from, to });
+      return t("describe.handedTo", { from, to });
     case "status":
-      if (rec.statusTo === "done") return `${actor} đã làm xong việc`;
-      if (statusRegression(rec.statusFrom, rec.statusTo) === "reopen") return `${actor} mở lại việc`;
-      if (isSendBack(rec.statusFrom, rec.statusTo)) return `${actor} trả việc lại`;
-      return `${actor} đổi trạng thái việc`;
+      if (rec.statusTo === "done") return t("describe.closed", { actor });
+      if (statusRegression(rec.statusFrom, rec.statusTo) === "reopen") return t("describe.reopened", { actor });
+      if (isSendBack(rec.statusFrom, rec.statusTo)) return t("describe.sentBack", { actor });
+      return t("describe.statusChanged", { actor });
     case "created":
-      return rec.to ? `Việc mới giao cho ${to}` : "Việc mới";
+      return rec.to ? t("describe.newTaskFor", { to }) : t("describe.newTask");
     case "run_started":
-      return `${actor} bắt đầu làm`;
+      return t("describe.started", { actor });
     case "run_finished":
-      return `${actor} chạy xong một lượt`;
+      return t("describe.runFinished", { actor });
     case "run_failed":
-      return `Lượt chạy của ${actor} bị lỗi`;
+      return t("describe.runFailed", { actor });
     case "progress":
-      return `${actor} đã làm được ${rec.percent ?? 0}%`;
+      return t("describe.progress", { actor, percent: rec.percent ?? 0 });
     case "ping":
-      return "Sự kiện thử";
+      return t("describe.test");
     default:
-      return "Sự kiện";
+      return t("describe.event");
   }
 }

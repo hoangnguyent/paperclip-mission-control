@@ -3,7 +3,8 @@ import { useHostLocation, useHostNavigation, usePluginData, type PluginSidebarPr
 import { DATA_SNAPSHOT, type Snapshot } from "../../shared/types.js";
 import { clampPercent, relativeTime } from "../format.js";
 import { useNow } from "../hooks.js";
-import { activeGroups, isGroupDone, liveCounts } from "../model.js";
+import { I18nProvider, useI18nFor } from "../i18n.js";
+import { activeGroups, isGroupDone, liveCounts, localizeSnapshot } from "../model.js";
 import { withPandas } from "../picture.js";
 import { useStyles } from "../styles.js";
 import { isSnapshot, newerSnapshot } from "../useLive.js";
@@ -25,6 +26,7 @@ export function OrgFlowDashboardWidget({ context }: PluginWidgetProps) {
   const q = usePluginData<Snapshot>(DATA_SNAPSHOT, params);
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const now = useNow(30_000);
+  const { t } = useI18nFor(snap?.settings);
   useEffect(() => {
     if (isSnapshot(q.data)) setSnap((cur) => newerSnapshot(cur, q.data as Snapshot));
   }, [q.data]);
@@ -39,23 +41,25 @@ export function OrgFlowDashboardWidget({ context }: PluginWidgetProps) {
       <div className="of-root">
         <div className="of-widget">
           <div className="of-wtop"><span>Org Flow</span></div>
-          <p className="of-empty">{q.error ? "Hiện chưa có dữ liệu." : "Đang tải…"}</p>
+          <p className="of-empty">{q.error ? t("widget.noData") : t("common.loading")}</p>
         </div>
       </div>
     );
   }
 
-  const groups = activeGroups(snap.groups).slice(0, 4);
-  const counts = liveCounts(snap.people, snap.tasks);
-  const agents = withPandas(snap.people).filter((p) => p.kind === "agent");
+  const view = localizeSnapshot(snap, t);
+  const groups = activeGroups(view.groups).slice(0, 4);
+  const counts = liveCounts(view.people, view.tasks);
+  const agents = withPandas(view.people).filter((p) => p.kind === "agent");
   return (
+    <I18nProvider settings={snap.settings}>
     <div className="of-root">
-      <div className="of-widget" aria-label="Org Flow, tóm tắt">
+      <div className="of-widget" aria-label={t("widget.label")}>
         <div className="of-wtop">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--of-fg)", fontWeight: 600 }}>
             <span style={{ width: 15, height: 15, display: "inline-flex" }}><OrgIcon /></span>Org Flow
           </span>
-          <span title="Lần cập nhật gần nhất">{relativeTime(snap.generatedAt, now)}</span>
+          <span title={t("widget.lastUpdate")}>{relativeTime(snap.generatedAt, now, t)}</span>
         </div>
         {groups.length ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -78,25 +82,26 @@ export function OrgFlowDashboardWidget({ context }: PluginWidgetProps) {
               ))}
             </span>
             <span>
-              Đang yên ắng: không có việc nào mở.
-              {snap.counts?.closed24h ? ` ${snap.counts.closed24h} việc xong trong 24 giờ qua.` : ""}
+              {t("widget.quiet")}
+              {snap.counts?.closed24h ? ` ${t("widget.closed24h", { count: snap.counts.closed24h })}` : ""}
             </span>
           </div>
         )}
         <div className="of-wfoot">
-          <span><b>{counts.working}</b> đang làm</span>
-          <span><b>{counts.sleepy}</b> đang ngủ</span>
+          <span><b>{counts.working}</b> {t("widget.working")}</span>
+          <span><b>{counts.sleepy}</b> {t("widget.asleep")}</span>
           {waiting.failed ? (
-            <span className="of-w">Không đọc được danh sách việc chờ bạn</span>
+            <span className="of-w">{t("menu.failedSentence")}</span>
           ) : waiting.items?.length ? (
-            <span className="of-w">{waiting.items.length} việc chờ bạn</span>
+            <span className="of-w">{t("human.waiting", { count: waiting.items.length })}</span>
           ) : waiting.items ? (
-            <span>Không có việc nào chờ bạn</span>
+            <span>{t("waitingStrip.none")}</span>
           ) : null}
-          <a {...nav.linkProps(pageHref(loc?.pathname, PAGE_PATH))}>Mở →</a>
+          <a {...nav.linkProps(pageHref(loc?.pathname, PAGE_PATH))}>{t("widget.open")}</a>
         </div>
       </div>
     </div>
+    </I18nProvider>
   );
 }
 

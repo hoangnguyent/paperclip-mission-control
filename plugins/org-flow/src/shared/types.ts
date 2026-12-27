@@ -7,6 +7,7 @@
  * - Person ids: agent UUID for agents, `user:<userId>` for human board users.
  * - Changing a field is a contract change: update worker, UI, tests and docs/data-contract.md together.
  */
+import type { LanguageSetting, Text } from "./i18n/index.js";
 
 /* ------------------------------------------------------------------ */
 /* Feed (live events)                                                  */
@@ -92,6 +93,8 @@ export interface PersonView {
   state: VisualState;
   /** Short Italian label shown under the name, e.g. "Lavora su ACME-62 · 40%". */
   stateLabel: string;
+  /** stateLabel as a key and its values, for the page to say in its language. stateLabel is that text in the settings' language. */
+  stateText?: Text;
   stateSince: string | null;
   activeTaskId: string | null;
   lastActivityAt: string | null;
@@ -139,10 +142,14 @@ export interface GroupView {
   childrenTotal: number;
   childrenDone: number;
   holderIds: string[];       // people currently holding open tasks of this group
+  /** Set when the worker named the group itself (no parent title): the page says it in its language. */
+  titleText?: Text;
   updatedAt: string | null;
 }
 
 export interface OrgFlowSettings {
+  /** "English" (default) or "Vietnamese", as stored by Paperclip's dropdown; see shared/i18n. Missing from older workers. */
+  language?: LanguageSetting;
   sleepAfterMinutes: number;   // default 15
   keepClosedHours: number;     // closed tasks/groups stay visible this long, default 24
   enableSimulation: boolean;   // show the "Simulation" toggle in the UI, default true
@@ -153,11 +160,13 @@ export interface OrgFlowSettings {
 /**
  * A department = the subtree under one direct report of a top-level agent (e.g. the CEO).
  * Paperclip has no department concept: the worker derives it from reportsTo; the name comes from
- * settings.departmentNames, else from the lead's title/role, else "Nhóm <name>".
+ * settings.departmentNames, else from the lead's title/role, else "<Name>'s team".
  */
 export interface DepartmentView {
   id: string;            // lead person id
   name: string;
+  /** Set when the name was derived (not written in the settings): the page says it in its language. */
+  nameText?: Text;
   leadId: string;
   memberIds: string[];   // lead + all descendants (agents only)
 }
