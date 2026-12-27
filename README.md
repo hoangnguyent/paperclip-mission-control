@@ -9,7 +9,7 @@ Tên cũ là Agent Mission Control; tài liệu vẫn viết tắt là AMC.
 
 | Phần | Trạng thái |
 |---|---|
-| [Plugin Org Flow](plugins/org-flow/README.md) 1.8.0, giao diện tiếng Anh hoặc tiếng Việt (chọn trong phần thiết lập): sơ đồ ai đang làm gì, mũi tên khi agent chuyển việc cho nhau, khung trả lời câu hỏi và duyệt ngay trên sơ đồ, số token đã dùng, mọi agent là gấu trúc trên toàn app | 1.8.0 chạy được trên Paperclip v2026.1221.0 (bản của dự án hoạt hình, 2026-12-27); 1.7.0 cũng chạy trên bản thử `amc-poc` |
+| [Plugin Org Flow](plugins/org-flow/README.md) 1.8.1, giao diện tiếng Anh hoặc tiếng Việt (chọn trong phần thiết lập): sơ đồ ai đang làm gì, mũi tên khi agent chuyển việc cho nhau, khung trả lời câu hỏi và duyệt ngay trên sơ đồ, số token đã dùng, mọi agent là gấu trúc trên toàn app | 1.8.1 chạy được trên Paperclip v2026.1221.0 (bản của dự án hoạt hình, 2026-12-27); 1.7.0 cũng chạy trên bản thử `amc-poc` |
 | [Bộ cài cho từng dự án](deploy/README.md): container riêng cho mỗi dự án, hướng dẫn từng bước trên Windows | Đã cài và chạy trọn việc thật trên một máy, chưa thử máy khác |
 | [Trạm render](tools/render-station/README.md): cho agent trong container nhờ Windows chạy Blender và Remotion | Chạy được trên một máy, chỉ cần khi làm video |
 | [Luật chung cho nhóm agent](deploy/agent-rules.md): hỏi rõ Vào và Ra, dùng lại trước, phản biện tự kiểm | Đã dùng ở một nhóm |
