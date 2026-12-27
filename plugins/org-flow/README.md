@@ -24,6 +24,7 @@ Tài liệu này gọi tên các mục theo bản tiếng Việt.
 | `src/ui/tokens.ts`, `src/ui/useTokens.ts` | Mới (1.5.0): số token đã dùng ở góc trái dưới, cộng từ danh sách lượt chạy vì trang Costs bỏ sót lượt bị hủy khi chuyển việc |
 | `src/ui/picture.ts`, `src/ui/pandas/`, `src/ui/components/PicturePicker.tsx` | Mới (1.5.0): agent chưa có ảnh thì Flow tự hiện gấu trúc, mỗi agent một màu (vai trò General mặc áo trắng bạc như ảnh gốc); bấm chọn thì gọi `PUT .../agents/:id/avatar` của Paperclip bằng phiên đăng nhập. Ảnh do người dùng cung cấp, đã cắt và đổi màu |
 | `src/ui/picture.ts`, `src/ui/components/Menu.tsx`, `PicturePicker.tsx` | 1.8.0: mọi agent là gấu trúc trên toàn app, xem mục [Ảnh gấu trúc](#ảnh-gấu-trúc); bỏ nút trở về ảnh gốc |
+| `src/ui/layout.ts` | 1.8.1: hai góc ngoài của đường nối mỗi hàng bo tròn (bán kính 10px); đã chạy trên bản của dự án hoạt hình 2026-12-27 (`RUN`) |
 | `src/ui/waiting.ts`, `src/ui/presence.ts` | 1.5.0: ô của người dùng luôn hiện, kèm số việc đang chờ |
 | `src/ui`, `src/worker` (nhãn trạng thái, tên nhóm, phần thiết lập), `src/manifest.ts` | 1.6.0: dịch toàn bộ chữ hiện ra sang tiếng Việt |
 | `src/shared/i18n/`, `src/ui/i18n.tsx`, `src/worker/settings.ts` | Mới (1.7.0): hai từ điển `en`, `vi` và mục **Language** trong phần thiết lập; chữ của trang lấy từ từ điển |

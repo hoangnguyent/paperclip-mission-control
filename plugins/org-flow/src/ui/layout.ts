@@ -34,6 +34,7 @@ export const MIN_NODE_W = 160;
 export const H_GAP = 30;             // between sibling subtrees
 export const V_GAP = 50;             // between rows (edges run in this band)
 export const SPINE = 18;
+export const CORNER = 10;            // radius of the curve where a line turns
 export const PAD_X = 24;
 export const PAD_TOP = 12;
 export const PAD_BOTTOM = 24;
@@ -370,18 +371,50 @@ export function layoutOrg(people: LayoutInput[], chipW: number, departments: Lay
     const spineX = firstLeft - SPINE / 2 - 2;
     const parts: string[] = [];
     const bus0 = busOf(rows[0]!);
-    for (const p of parents) parts.push(`M${r1(p.x)} ${r1(p.y + p.bottom + 3)}V${r1(bus0)}`);
+    const lastBus = busOf(rows[rows.length - 1]!);
+    const spine = rows.length > 1;
+    const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
+    // Where a bus ends in a single line turning up or down, the corner is a curve, not a sharp angle.
+    // The straight lines meeting there are shortened by the curve's radius (keys below).
+    const trim = new Map<string, number>();
     rows.forEach((row, r) => {
       const bus = busOf(row);
       const xs = row.map((n) => n.x);
       if (r === 0) xs.push(...parents.map((p) => p.x));
-      if (rows.length > 1) xs.push(spineX);
+      if (spine) xs.push(spineX);
       const minX = Math.min(...xs);
       const maxX = Math.max(...xs);
-      if (maxX - minX > 0.5) parts.push(`M${r1(minX)} ${r1(bus)}H${r1(maxX)}`);
-      for (const n of row) parts.push(`M${r1(n.x)} ${r1(bus)}V${r1(entryY(n))}`);
+      if (maxX - minX <= 0.5) {
+        for (const n of row) parts.push(`M${r1(n.x)} ${r1(bus)}V${r1(entryY(n))}`);
+        return;
+      }
+      /** The one line meeting the bus at `x`, with its free length and trim key, or null for none or several. */
+      const turn = (x: number): { dir: 1 | -1; len: number; key: string } | null => {
+        const lines: Array<{ dir: 1 | -1; len: number; key: string }> = [];
+        if (r === 0) for (const p of parents) if (near(p.x, x)) lines.push({ dir: -1, len: bus0 - (p.y + p.bottom + 3), key: `p:${p.id}` });
+        for (const n of row) if (near(n.x, x)) lines.push({ dir: 1, len: entryY(n) - bus, key: `n:${n.id}` });
+        if (spine && near(spineX, x)) {
+          if (r > 0) lines.push({ dir: -1, len: bus - busOf(rows[r - 1]!), key: "spine:end" });
+          if (r < rows.length - 1) lines.push({ dir: 1, len: busOf(rows[r + 1]!) - bus, key: "spine:start" });
+        }
+        return lines.length === 1 ? lines[0]! : null;
+      };
+      let from = minX;
+      let to = maxX;
+      for (const [x, side] of [[minX, 1], [maxX, -1]] as const) {
+        const t = turn(x);
+        if (!t) continue;
+        const rad = Math.min(CORNER, (maxX - minX) / 2, t.len / 2);
+        if (rad < 1) continue;
+        trim.set(t.key, rad);
+        if (side === 1) from = x + rad; else to = x - rad;
+        parts.push(`M${r1(x + side * rad)} ${r1(bus)}Q${r1(x)} ${r1(bus)} ${r1(x)} ${r1(bus + t.dir * rad)}`);
+      }
+      parts.push(`M${r1(from)} ${r1(bus)}H${r1(to)}`);
+      for (const n of row) parts.push(`M${r1(n.x)} ${r1(bus + (trim.get(`n:${n.id}`) ?? 0))}V${r1(entryY(n))}`);
     });
-    if (rows.length > 1) parts.push(`M${r1(spineX)} ${r1(bus0)}V${r1(busOf(rows[rows.length - 1]!))}`);
+    for (const p of parents) parts.push(`M${r1(p.x)} ${r1(p.y + p.bottom + 3)}V${r1(bus0 - (trim.get(`p:${p.id}`) ?? 0))}`);
+    if (spine) parts.push(`M${r1(spineX)} ${r1(bus0 + (trim.get("spine:start") ?? 0))}V${r1(lastBus - (trim.get("spine:end") ?? 0))}`);
     edges.push({ key, d: parts.join(""), dashed });
   };
   for (const a of agents) connect(`e:${a.id}`, [nodes[a.id]!], rowsOf(a.id), false);
