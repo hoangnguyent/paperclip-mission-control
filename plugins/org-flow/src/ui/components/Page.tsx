@@ -5,9 +5,11 @@ import { arrowsFrom } from "../arrows.js";
 import { chipWidthFor } from "../chips.js";
 import { clockTime, relativeTime, statusLabel, taskCode } from "../format.js";
 import { useNow, usePrefersReducedMotion, useSimulation } from "../hooks.js";
+import { I18nScope, useI18n, useI18nFor } from "../i18n.js";
+import { translator, type Translate } from "../../shared/i18n/index.js";
 import { deriveDepartments, layoutOrg } from "../layout.js";
 import { announce, flushAnnouncer, type Announcer } from "../poll.js";
-import { activeGroups, bucketUnknownHolders, CONNECTION_LABEL, displayLabel, OTHERS_ID, heldByPerson, isOpenTask, liveCounts, mergeFeed, recentlyClosed, sortGroups, touchedBy } from "../model.js";
+import { activeGroups, bucketUnknownHolders, CONNECTION_LABEL, displayLabel, OTHERS_ID, heldByPerson, isOpenTask, liveCounts, localizeSnapshot, mergeFeed, recentlyClosed, sortGroups, touchedBy } from "../model.js";
 import {
   applyFlashes,
   applyOverrides,
@@ -64,6 +66,7 @@ function useOptionalToast(): PluginToastFn | null {
  * answers and emits a "ping" record, which then shows up in the activity feed).
  */
 function PingButton({ companyId }: { companyId: string }) {
+  const { t } = useI18n();
   const ping = usePluginAction(ACTION_PING);
   const toast = useOptionalToast();
   const [state, setState] = useState<{ busy: boolean; msg: string | null; ok: boolean }>({ busy: false, msg: null, ok: true });
@@ -79,16 +82,16 @@ function PingButton({ companyId }: { companyId: string }) {
     setState({ busy: true, msg: null, ok: true });
     try {
       await ping({ companyId });
-      show(true, "Kết nối tốt", "Plugin đã trả lời: sự kiện thử hiện ở mục Hoạt động.");
+      show(true, t("ping.ok"), t("ping.okBody"));
     } catch (err) {
       const e = err as { message?: string };
-      show(false, `Kiểm tra không được: ${e?.message ?? "lỗi không rõ"}`);
+      show(false, t("ping.failed", { error: e?.message ?? t("common.unknownError") }));
     }
   };
   return (
     <>
-      <button type="button" className="of-mini" onClick={run} disabled={state.busy} title="Gửi một sự kiện thử để xem còn kết nối không">
-        {state.busy ? "Đang kiểm tra…" : "Kiểm tra kết nối"}
+      <button type="button" className="of-mini" onClick={run} disabled={state.busy} title={t("ping.title")}>
+        {state.busy ? t("ping.checking") : t("ping.button")}
       </button>
       {state.msg && <span className={`of-mini-msg${state.ok ? "" : " of-bad"}`} role="status">{state.msg}</span>}
     </>
@@ -97,18 +100,19 @@ function PingButton({ companyId }: { companyId: string }) {
 
 /** AMC addition: bottom-left corner. Figures per agent are in the tooltip. */
 function Tokens({ total, nameOf }: { total: TokenTotal | null; nameOf: (id: string) => string }) {
+  const { t, rich } = useI18n();
   if (!total) return null;
   const more = total.partial ? "+" : "";
   const title = [
-    "Mọi lượt chạy của nhóm, kể cả lượt bị hủy. Lượt đang chạy được cộng khi kết thúc.",
-    ...total.byAgent.map((a) => `${nameOf(a.id)}: ${shortCount(a.fresh)} mới, ${shortCount(a.cached)} đọc lại`),
-    ...(total.unknown ? [`${total.unknown} lượt kết thúc mà không có số liệu`] : []),
-    ...(total.partial ? ["Chỉ tính 1000 lượt gần nhất"] : []),
-    "Lượt bị hủy báo ít hơn số thật đã viết.",
+    t("tokens.allRuns"),
+    ...total.byAgent.map((a) => t("tokens.perAgent", { name: nameOf(a.id), fresh: shortCount(a.fresh, t), cached: shortCount(a.cached, t) })),
+    ...(total.unknown ? [t("tokens.unknown", { count: total.unknown })] : []),
+    ...(total.partial ? [t("tokens.partial")] : []),
+    t("tokens.cancelled"),
   ].join("\n");
   return (
     <span className="of-tokens" title={title}>
-      Token: <b>{shortCount(total.fresh)}{more}</b> mới · <b>{shortCount(total.cached)}{more}</b> đọc lại
+      {rich("tokens.line", { fresh: <b>{shortCount(total.fresh, t)}{more}</b>, cached: <b>{shortCount(total.cached, t)}{more}</b> })}
     </span>
   );
 }
@@ -128,6 +132,8 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
   const [asked, setAsked] = useState<WaitingItem | null>(null);
   const drafts = useRef(new Map<string, Draft>()).current;
   const [, setTick] = useState(0);
+  /** Read by the record handler, which is made before the snapshot (and so the language) is known. */
+  const trRef = useRef<Translate>(translator("en"));
 
   const [simOn, setSimOn] = useState(false);
   const simRef = useRef(simOn);
@@ -176,7 +182,7 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
     const newFlights: Flight[] = [];
     let tasks = view.tasks;
     for (const rec of records) {
-      const fx = effectsOfRecord(rec, view.people, tasks, now, reducedRef.current ? 0 : FLIGHT_MS);
+      const fx = effectsOfRecord(rec, view.people, tasks, now, trRef.current, reducedRef.current ? 0 : FLIGHT_MS);
       newFlashes.push(...fx.flashes);
       if (fx.override) {
         newOverrides.push(fx.override);
@@ -196,12 +202,13 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
       setFlights((prev) => [...prev.filter((f) => !ids.has(f.taskId)), ...newFlights]);
     }
     const last = records[records.length - 1]!;
+    const tr = trRef.current;
     const nameOf = (party: Party | undefined) => {
       const id = resolveParty(party, view.people);
       const p = id ? view.people.find((x) => x.id === id) : undefined;
-      return p?.name ?? (party?.kind === "user" ? humanName(party.name) : party?.name ?? "ai đó");
+      return p?.name ?? (party?.kind === "user" ? humanName(party.name, tr) : party?.name ?? tr("feed.someone"));
     };
-    say(`${describeRecord(last, nameOf)}${last.identifier ? `: ${last.identifier}` : ""}${records.length > 1 ? ` (và ${records.length - 1} sự kiện khác)` : ""}`);
+    say(`${describeRecord(last, nameOf, tr)}${last.identifier ? `: ${last.identifier}` : ""}${records.length > 1 ? ` ${tr("announce.more", { count: records.length - 1 })}` : ""}`);
     setFresh((prev) => new Set([...prev, ...records.map((r) => r.id)]));
     if (freshTimer.current) clearTimeout(freshTimer.current);
     freshTimer.current = setTimeout(() => setFresh(new Set()), FRESH_MS);
@@ -209,7 +216,12 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
   useEffect(() => () => { if (freshTimer.current) clearTimeout(freshTimer.current); }, []);
 
   const live = useLiveOrgFlow(companyId, useCallback((r: FeedRecord[], animate: boolean) => handleRecords("live", r, animate), [handleRecords]), { forceRefresh: !simOn });
-  const simSnap = useSimulation(simOn, live.snapshot, useCallback((r: FeedRecord[]) => handleRecords("sim", r, true), [handleRecords]));
+  // Language from the plugin settings, as the worker sends them with the snapshot (English until it arrives).
+  const i18n = useI18nFor(live.snapshot?.settings);
+  const { t: tr } = i18n;
+  trRef.current = tr;
+  const liveSnap = useMemo(() => (live.snapshot ? localizeSnapshot(live.snapshot, tr) : null), [live.snapshot, tr]);
+  const simSnap = useSimulation(simOn, liveSnap, useCallback((r: FeedRecord[]) => handleRecords("sim", r, true), [handleRecords]), tr);
 
   // Mode switch: start from a clean slate
   useEffect(() => {
@@ -222,7 +234,7 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
     setFresh(new Set());
   }, [simOn]);
 
-  const base: Snapshot | null = simOn ? simSnap : live.snapshot;
+  const base: Snapshot | null = simOn ? simSnap : liveSnap;
   const nowMs = Date.now();
   const displayNow = simOn && simSnap ? Date.parse(simSnap.generatedAt) : Math.max(realNow, nowMs);
 
@@ -255,22 +267,22 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
   const [pictures, setPictures] = useState<ReadonlyMap<string, string | null>>(new Map());
   const onPicture = useCallback((id: string, url: string | null) => setPictures((m) => new Map(m).set(id, url)), []);
   const everyone = useMemo(() => {
-    const list = simOn || !base ? base?.people ?? [] : withHuman(base.people, context.userId, waiting.items);
+    const list = simOn || !base ? base?.people ?? [] : withHuman(base.people, context.userId, waiting.items, tr);
     return withPandas(pictures.size ? list.map((p) => (pictures.has(p.id) ? { ...p, customAvatarUrl: pictures.get(p.id)! } : p)) : list);
-  }, [base, simOn, context.userId, waiting.items, pictures]);
+  }, [base, simOn, context.userId, waiting.items, pictures, tr]);
   // Overrides on top of the snapshot; tasks held by people not on the chart go to "Others".
   const bucket = useMemo(
-    () => bucketUnknownHolders(applyOverrides(base?.tasks ?? [], pruneOverrides(overrides, base?.generatedAt ?? null, nowMs)), everyone),
-    [base?.tasks, everyone, base?.generatedAt, overrides, nowMs],
+    () => bucketUnknownHolders(applyOverrides(base?.tasks ?? [], pruneOverrides(overrides, base?.generatedAt ?? null, nowMs)), everyone, tr),
+    [base?.tasks, everyone, base?.generatedAt, overrides, nowMs, tr],
   );
   const tasks = bucket.tasks;
   const people = useMemo(
     () =>
       applyFlashes(bucket.others ? [...everyone, bucket.others] : everyone, flashes, nowMs).map((p) => {
-        const label = displayLabel(p, displayNow);
+        const label = displayLabel(p, displayNow, tr);
         return label === p.stateLabel ? p : { ...p, stateLabel: label };
       }),
-    [everyone, bucket.others, flashes, nowMs, displayNow],
+    [everyone, bucket.others, flashes, nowMs, displayNow, tr],
   );
   viewRef.current = { people, tasks, colorOf };
   const personById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
@@ -280,9 +292,9 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
   const chipW = useMemo(() => chipWidthFor(tasks.filter(isOpenTask).map(taskCode)), [tasks]);
   // Departments from the worker; older workers don't send them: derive from the chain of command.
   const departments = useMemo(
-    () => base?.departments ?? deriveDepartments(people.filter((p) => p.id !== OTHERS_ID)),
+    () => base?.departments ?? deriveDepartments(people.filter((p) => p.id !== OTHERS_ID), tr),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [base?.departments, people.map((p) => `${p.id}>${p.reportsTo ?? ""}`).join(",")],
+    [base?.departments, tr, people.map((p) => `${p.id}>${p.reportsTo ?? ""}`).join(",")],
   );
   const layoutKey =
     people.map((p) => `${p.id}|${p.kind}|${p.reportsTo ?? ""}|${p.name}|${held.get(p.id)?.length ?? 0}`).join("\n") +
@@ -331,7 +343,7 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
     setSel((cur) => (s && cur && cur.type === s.type && cur.id === s.id ? null : s));
   };
 
-  const conn = simOn ? { cls: "of-sim", text: "Chạy mô phỏng" } : { cls: live.connection === "live" ? "" : live.connection === "connecting" ? "of-connecting" : "of-offline", text: CONNECTION_LABEL[live.connection] };
+  const conn = simOn ? { cls: "of-sim", text: tr("page.simulating") } : { cls: live.connection === "live" ? "" : live.connection === "connecting" ? "of-connecting" : "of-offline", text: tr(CONNECTION_LABEL[live.connection]) };
 
   const stageRef = useRef<HTMLElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -342,22 +354,24 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
   /* ---------- states without data ---------- */
   if (!companyId) {
     return (
-      <div className="of-root"><div className="of-page"><h1 className="of-h1">Org Flow</h1><p className="of-sub">Hãy mở Org Flow từ bên trong một công ty để xem sơ đồ của công ty đó.</p></div></div>
+      <I18nScope value={i18n}><div className="of-root"><div className="of-page"><h1 className="of-h1">Org Flow</h1><p className="of-sub">{tr("page.noCompany")}</p></div></div></I18nScope>
     );
   }
   if (!base) {
     return (
+      <I18nScope value={i18n}>
       <div className="of-root">
         {live.streamTap}
         <div className="of-page">
           <div className="of-titlerow"><h1 className="of-h1">Org Flow</h1></div>
           {live.error ? (
-            <div className="of-error" role="alert">Không đọc được dữ liệu của plugin: {live.error}. Sẽ thử lại ngay.</div>
+            <div className="of-error" role="alert">{tr("page.readFailed", { error: live.error })}</div>
           ) : (
-            <p className="of-sub" aria-busy="true">Đang tải sơ đồ…</p>
+            <p className="of-sub" aria-busy="true">{tr("page.loading")}</p>
           )}
         </div>
       </div>
+      </I18nScope>
     );
   }
 
@@ -369,29 +383,30 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
   const closeDetail = () => { setSel(null); setAsked(null); };
 
   return (
+    <I18nScope value={i18n}>
     <div className={`of-root${fullscreen.mode === "overlay" ? " of-immersive" : ""}${fullscreen.mode ? " of-fs" : ""}`} ref={rootRef}>
       {live.streamTap}
       <div className="of-sr" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>
       <div className="of-page of-full">
         <header className="of-head">
-          <h1 className="of-h1" title="Ai đang làm gì, mỗi việc tới đâu, và việc được chuyển từ người này sang người khác thế nào. Mỗi màu là một việc lớn.">Org Flow</h1>
-          <span className={`of-conn ${conn.cls}`} title={live.lastOkAt && !simOn ? `Cập nhật ${relativeTime(new Date(live.lastOkAt).toISOString(), nowMs)}` : undefined}>
+          <h1 className="of-h1" title={tr("page.titleHint")}>Org Flow</h1>
+          <span className={`of-conn ${conn.cls}`} title={live.lastOkAt && !simOn ? tr("page.lastUpdated", { when: relativeTime(new Date(live.lastOkAt).toISOString(), nowMs, tr) }) : undefined}>
             <i aria-hidden="true" />{conn.text}
           </span>
-          <span className="of-clock" aria-label={`Bây giờ là ${clockTime(displayNow)}`}>{clockTime(displayNow)}</span>
+          <span className="of-clock" aria-label={tr("page.time", { time: clockTime(displayNow) })}>{clockTime(displayNow)}</span>
           {!simOn && <PingButton companyId={companyId} />}
           <div className="of-controls">
-            <button type="button" className="of-btn" aria-pressed={!!fullscreen.mode} onClick={fullscreen.toggle} title={fullscreen.mode ? "Thoát toàn màn hình (Esc)" : "Mở Org Flow toàn màn hình"}>
+            <button type="button" className="of-btn" aria-pressed={!!fullscreen.mode} onClick={fullscreen.toggle} title={fullscreen.mode ? tr("page.exitFullscreenHint") : tr("page.fullscreenHint")}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 {fullscreen.mode
                   ? <path d="M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6" />
                   : <path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6" />}
               </svg>
-              {fullscreen.mode ? "Thoát toàn màn hình" : "Toàn màn hình"}
+              {fullscreen.mode ? tr("page.exitFullscreen") : tr("page.fullscreen")}
             </button>
             {showSim && (
               <button type="button" className="of-btn" aria-pressed={simOn} onClick={() => setSimOn((v) => !v)}>
-                <span className="of-switch" aria-hidden="true" />Mô phỏng
+                <span className="of-switch" aria-hidden="true" />{tr("page.simulation")}
               </button>
             )}
           </div>
@@ -400,7 +415,7 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
         {simOn && (
           <div className="of-banner" role="note">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3" /><path d="M7 15h10" /></svg>
-            <div>Đang mô phỏng: dữ liệu giả, không ghi gì vào Paperclip. <span>Người là thật; việc, số phần trăm và các lần chuyển việc là giả.</span></div>
+            <div>{tr("page.simBanner")} <span>{tr("page.simBannerDetail")}</span></div>
           </div>
         )}
 
@@ -408,7 +423,7 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
 
         <section
           className={`of-stage${asked ? " of-asking" : ""}`}
-          aria-label="Sơ đồ người và việc"
+          aria-label={tr("page.stage")}
           ref={stageRef}
           style={stageHeight ? { height: stageHeight } : undefined}
           onKeyDown={(ev) => { if (ev.key === "Escape" && (sel || asked)) { ev.preventDefault(); closeDetail(); } }}
@@ -430,23 +445,23 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
               flights={flights}
               onFlightDone={onFlightDone}
               onSelect={select}
-              ariaLabel="Sơ đồ công ty kèm việc mỗi người đang giữ"
+              ariaLabel={tr("page.chart")}
             />
           ) : (
-            <p className="of-feed-empty" style={{ padding: 20 }}>Công ty này chưa có agent nào.</p>
+            <p className="of-feed-empty" style={{ padding: 20 }}>{tr("page.noAgents")}</p>
           )}
           <div className="of-legend">
-            <Tokens total={tokens} nameOf={(id) => live.snapshot?.people.find((p) => p.id === id)?.name ?? "Agent không rõ"} />
+            <Tokens total={tokens} nameOf={(id) => liveSnap?.people.find((p) => p.id === id)?.name ?? tr("page.unknownAgent")} />
             {(["todo", "in_progress", "in_review", "blocked"] as const).map((s) => (
               <span key={s}>
                 <svg viewBox="-6 -6 12 12" aria-hidden="true"><StatusGlyph status={s} /></svg>
-                {statusLabel(s)}
+                {statusLabel(s, tr)}
               </span>
             ))}
-            <span>Phần tô màu là phần trăm đã xong</span>
-            <span className="of-hint">Bấm vào người hoặc việc để xem chi tiết</span>
+            <span>{tr("page.legendFill")}</span>
+            <span className="of-hint">{tr("page.legendHint")}</span>
           </div>
-          <Drawer open={!!asked} wide label="Trả lời" onClose={closeDetail}>
+          <Drawer open={!!asked} wide label={tr("page.answerDrawer")} onClose={closeDetail}>
             {asked && (
               <AnswerPanel
                 key={asked.id}
@@ -461,7 +476,7 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
               />
             )}
           </Drawer>
-          <Drawer open={!asked && !!(selTask || selPerson)} label={selTask ? `Chi tiết việc ${taskCode(selTask)}` : `Chi tiết ${selPerson?.name ?? ""}`} onClose={closeDetail}>
+          <Drawer open={!asked && !!(selTask || selPerson)} label={selTask ? tr("page.taskDetails", { code: taskCode(selTask) }) : tr("page.personDetails", { name: selPerson?.name ?? "" })} onClose={closeDetail}>
             {selTask && (
               <TaskCard
                 task={selTask}
@@ -494,22 +509,22 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
         <div className="of-sections">
           <div className="of-sec-tools">
             <button type="button" className="of-mini" onClick={() => sections.setAll(sectionIds, !allOpen)}>
-              {allOpen ? "Thu gọn hết" : "Mở hết"}
+              {allOpen ? tr("page.collapseAll") : tr("page.expandAll")}
             </button>
           </div>
           {strip.length ? (
-            <Section id="parents" title="Việc lớn" meta={strip.length} open={sections.isOpen("parents")} onToggle={() => sections.toggle("parents")}>
+            <Section id="parents" title={tr("parents.label")} meta={strip.length} open={sections.isOpen("parents")} onToggle={() => sections.toggle("parents")}>
               <ParentStrip groups={strip} people={personById} focusGroup={focusGroup} openByGroup={openByGroup} onFocus={setFocusGroup} />
             </Section>
           ) : (
-            <Section id="parents" title="Vừa xong" open={sections.isOpen("parents")} onToggle={() => sections.toggle("parents")}>
+            <Section id="parents" title={tr("page.recentlyClosed")} open={sections.isOpen("parents")} onToggle={() => sections.toggle("parents")}>
               <QuietStrip people={people} closed={recentlyClosed(tasks)} groupColor={colorOf} nowMs={displayNow} onSelect={select} />
             </Section>
           )}
-          <Section id="kpi" title="Lúc này" open={sections.isOpen("kpi")} onToggle={() => sections.toggle("kpi")}>
+          <Section id="kpi" title={tr("kpi.label")} open={sections.isOpen("kpi")} onToggle={() => sections.toggle("kpi")}>
             <KpiStrip people={people} counts={counts} onWaiting={users.length ? () => { setAsked(null); setSel({ type: "person", id: users[0]!.id }); } : undefined} />
           </Section>
-          <Section id="feed" title="Hoạt động" meta={`${feed.length} sự kiện`} open={sections.isOpen("feed")} onToggle={() => sections.toggle("feed")}>
+          <Section id="feed" title={tr("page.activity")} meta={tr("page.events", { count: feed.length })} open={sections.isOpen("feed")} onToggle={() => sections.toggle("feed")}>
             <div className="of-feedbox">
               <ActivityFeed records={feed} ctx={feedCtx} freshIds={fresh} selectedTaskId={selTask?.id ?? null} nowMs={displayNow} taskIdOf={taskIdOf} onSelect={select} />
             </div>
@@ -517,5 +532,6 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
         </div>
       </div>
     </div>
+    </I18nScope>
   );
 }

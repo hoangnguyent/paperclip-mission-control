@@ -16,6 +16,7 @@
  * character image from y=-44 to y=20, name baseline at NAME_Y, title (from Paperclip) at TITLE_Y,
  * state label at STATE_Y, chips start at CHIPS_TOP.
  */
+import type { Translate } from "../shared/i18n/index.js";
 import { CHIP_GAP, CHIP_H, placeChips, type ChipPlacement } from "./chips.js";
 import { estimateTextWidth, truncateToWidth } from "./format.js";
 
@@ -137,9 +138,9 @@ export function effectiveParents(people: Array<Pick<LayoutInput, "id" | "kind" |
 
 /**
  * Departments derived from the chain of command, for workers that don't send them: the subtree
- * under each direct report of a top-level agent, named "Nhóm <name>".
+ * under each direct report of a top-level agent, named "<name>'s team".
  */
-export function deriveDepartments(people: Array<Pick<LayoutInput, "id" | "kind" | "reportsTo" | "name">>): LayoutDepartment[] {
+export function deriveDepartments(people: Array<Pick<LayoutInput, "id" | "kind" | "reportsTo" | "name">>, t: Translate): LayoutDepartment[] {
   const parent = effectiveParents(people);
   const kids = new Map<string, string[]>();
   for (const [id, p] of parent) if (p) kids.set(p, [...(kids.get(p) ?? []), id]);
@@ -149,7 +150,7 @@ export function deriveDepartments(people: Array<Pick<LayoutInput, "id" | "kind" 
     if (p.kind !== "agent" || parent.get(p.id) !== null) continue;
     for (const lead of kids.get(p.id) ?? []) {
       const name = people.find((x) => x.id === lead)?.name ?? lead;
-      out.push({ id: lead, name: `Nhóm ${name.trim().split(/\s+/)[0]}`, leadId: lead, memberIds: subtree(lead) });
+      out.push({ id: lead, name: t("department.teamOf", { name: name.trim().split(/\s+/)[0] ?? name }), leadId: lead, memberIds: subtree(lead) });
     }
   }
   return out;

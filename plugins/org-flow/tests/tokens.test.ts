@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { translator } from "../src/shared/i18n/index.js";
+
+const en = translator("en");
+const vi = translator("vi");
 import { shortCount, sumTokens } from "../src/ui/tokens.js";
 
 test("tokens: adds up every run, cancelled ones too, and accepts numbers sent as text", () => {
@@ -21,5 +25,7 @@ test("tokens: a finished run without a figure is counted as unknown, a running o
 });
 
 test("tokens: short figures", () => {
-  assert.deepEqual([0, 999, 1500, 999_499, 999_500, 24_100_000].map(shortCount), ["0", "999", "2 nghìn", "999 nghìn", "1,0 triệu", "24,1 triệu"]);
+  const n = [0, 999, 1500, 999_499, 999_500, 24_100_000];
+  assert.deepEqual(n.map((x) => shortCount(x, vi)), ["0", "999", "2 nghìn", "999 nghìn", "1,0 triệu", "24,1 triệu"]);
+  assert.deepEqual(n.map((x) => shortCount(x, en)), ["0", "999", "2k", "999k", "1.0M", "24.1M"]);
 });

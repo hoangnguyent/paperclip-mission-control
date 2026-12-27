@@ -19,40 +19,41 @@ import type {
   TaskView,
   VisualState,
 } from "../shared/types.js";
+import type { MessageKey, Translate } from "../shared/i18n/index.js";
 import { deriveDepartments, effectiveParents } from "./layout.js";
 
 export const TICK_SIM_MS = 60_000;
 export const SIM_SLEEP_AFTER_TICKS = 5;
 const MAX_FEED = 100;
 
-const GROUP_POOL: Array<{ title: string; color: string }> = [
-  { title: "Ra mắt trang web mới", color: "oklch(58% .19 255)" },
-  { title: "Bộ nhận diện 2027", color: "oklch(62% .19 300)" },
-  { title: "Hạ tầng vững hơn", color: "oklch(63% .12 190)" },
-  { title: "Truyền thông cuối năm", color: "oklch(71% .15 62)" },
-  { title: "Kho kiến thức nội bộ", color: "oklch(63% .16 145)" },
-  { title: "Bảo mật truy cập", color: "oklch(62% .2 18)" },
-  { title: "Kho lưu tài liệu", color: "oklch(66% .15 110)" },
-  { title: "Báo cáo quý", color: "oklch(66% .13 215)" },
+const GROUP_POOL: Array<{ title: MessageKey; color: string }> = [
+  { title: "sim.group.1", color: "oklch(58% .19 255)" },
+  { title: "sim.group.2", color: "oklch(62% .19 300)" },
+  { title: "sim.group.3", color: "oklch(63% .12 190)" },
+  { title: "sim.group.4", color: "oklch(71% .15 62)" },
+  { title: "sim.group.5", color: "oklch(63% .16 145)" },
+  { title: "sim.group.6", color: "oklch(62% .2 18)" },
+  { title: "sim.group.7", color: "oklch(66% .15 110)" },
+  { title: "sim.group.8", color: "oklch(66% .13 215)" },
 ];
 
-const TASK_POOL = [
-  "Bản nháp trang chủ",
-  "Duyệt câu chữ",
-  "Biểu tượng menu",
-  "Kiểm tra sao lưu",
-  "Danh sách dịch vụ",
-  "Bảng thuật ngữ",
-  "Lịch phát hành",
-  "Bìa tài liệu",
-  "Rà soát quyền",
-  "Tóm tắt quyết định",
-  "Sơ đồ quy trình",
-  "Chạy thử môi trường",
-  "Dọn thư mục chung",
-  "Ghi chú cho người điều hành",
-  "Cập nhật thư viện",
-  "Thu thập góp ý",
+const TASK_POOL: MessageKey[] = [
+  "sim.task.1",
+  "sim.task.2",
+  "sim.task.3",
+  "sim.task.4",
+  "sim.task.5",
+  "sim.task.6",
+  "sim.task.7",
+  "sim.task.8",
+  "sim.task.9",
+  "sim.task.10",
+  "sim.task.11",
+  "sim.task.12",
+  "sim.task.13",
+  "sim.task.14",
+  "sim.task.15",
+  "sim.task.16",
 ];
 
 export interface SimTask {
@@ -87,6 +88,8 @@ export interface SimState {
   tick: number;
   startMs: number;
   settings: OrgFlowSettings;
+  /** Page language when the simulation started; fake titles and labels use it. */
+  t: Translate;
   companyId: string;
   departments: DepartmentView[];
   people: PersonView[];
@@ -122,13 +125,13 @@ function party(s: SimState, id: string | null): Party {
 }
 
 /* ---------------- setup ---------------- */
-export function createSimulation(base: Pick<Snapshot, "people" | "settings" | "companyId" | "departments">, opts: { seed?: number; nowMs: number }): SimState {
+export function createSimulation(base: Pick<Snapshot, "people" | "settings" | "companyId" | "departments">, opts: { seed?: number; nowMs: number; t: Translate }): SimState {
   const people = base.people.map((p) => ({ ...p }));
   let board = people.find((p) => p.kind === "user");
   if (!board) {
     board = {
-      id: "user:sim-board", kind: "user", name: "Bạn", title: null, role: null, reportsTo: null,
-      paletteId: null, customAvatarUrl: null, agentStatus: null, state: "idle", stateLabel: "Không có việc",
+      id: "user:sim-board", kind: "user", name: opts.t("human.name"), title: null, role: null, reportsTo: null,
+      paletteId: null, customAvatarUrl: null, agentStatus: null, state: "idle", stateLabel: opts.t("presence.noTasks"),
       stateSince: null, activeTaskId: null, lastActivityAt: null, stats: { received24h: 0, passed24h: 0, closed24h: 0 },
     };
     people.unshift(board);
@@ -153,9 +156,10 @@ export function createSimulation(base: Pick<Snapshot, "people" | "settings" | "c
     tick: 0,
     startMs: Math.floor(opts.nowMs / TICK_SIM_MS) * TICK_SIM_MS,
     settings: base.settings,
+    t: opts.t,
     companyId: base.companyId,
     // Real departments (or derived from the chain of command, like an older worker would need)
-    departments: base.departments ?? deriveDepartments(people),
+    departments: base.departments ?? deriveDepartments(people, opts.t),
     people,
     boardId: board.id,
     routes,
@@ -177,8 +181,8 @@ function addGroup(s: SimState): SimGroup {
   const def = GROUP_POOL[s.seq.pool++ % GROUP_POOL.length]!;
   const n = 3;
   const templates: string[] = [];
-  for (let i = 0; i < n; i++) templates.push(TASK_POOL[s.seq.title++ % TASK_POOL.length]!);
-  const g: SimGroup = { id: `sim-g${s.seq.group}`, identifier: `SIM-${s.seq.group++}`, title: def.title, color: def.color, templates, doneTick: null };
+  for (let i = 0; i < n; i++) templates.push(s.t(TASK_POOL[s.seq.title++ % TASK_POOL.length]!));
+  const g: SimGroup = { id: `sim-g${s.seq.group}`, identifier: `SIM-${s.seq.group++}`, title: s.t(def.title), color: def.color, templates, doneTick: null };
   s.groups.push(g);
   return g;
 }
@@ -373,26 +377,27 @@ export function stepSimulation(s: SimState): FeedRecord[] {
 }
 
 /* ---------------- snapshot ---------------- */
-/** Visual state, with the same Vietnamese labels as the worker (src/worker/presence.ts). */
+/** Visual state, with the same labels as the worker (src/worker/presence.ts). */
 function visual(s: SimState, p: PersonView): { state: VisualState; label: string; active: SimTask | null } {
+  const { t: tr } = s;
   const held = heldBy(s, p.id);
   if (p.kind === "user") {
-    if (!held.length) return { state: "idle", label: "Không có việc", active: null };
-    return { state: "waiting", label: held.length === 1 ? `Cần xử lý: ${held[0]!.identifier}` : `${held.length} việc cần xử lý`, active: null };
+    if (!held.length) return { state: "idle", label: tr("presence.noTasks"), active: null };
+    return { state: "waiting", label: held.length === 1 ? tr("presence.toHandle", { ref: held[0]!.identifier }) : tr("presence.tasksToHandle", { count: held.length }), active: null };
   }
   const a = activeTaskOf(s, p.id);
-  if (a) return { state: "working", label: `Đang làm ${a.identifier} · ${a.progress}%`, active: a };
+  if (a) return { state: "working", label: tr("presence.workingOn", { ref: `${a.identifier} · ${a.progress}%` }), active: a };
   const rv = held.find((t) => t.status === "in_review");
-  if (rv) return { state: "thinking", label: `Đang duyệt ${rv.identifier}`, active: rv };
+  if (rv) return { state: "thinking", label: tr("presence.reviewing", { ref: rv.identifier }), active: rv };
   if (held.length === 1) {
     const t = held[0]!;
-    const label = t.status === "in_progress" ? `Làm dở: ${t.identifier} · ${t.progress}%` : t.status === "blocked" ? `Bị chặn: ${t.identifier}` : `Cần làm: ${t.identifier}`;
+    const label = t.status === "in_progress" ? tr("presence.inProgress", { ref: `${t.identifier} · ${t.progress}%` }) : t.status === "blocked" ? tr("presence.blocked", { ref: t.identifier }) : tr("presence.toDo", { ref: t.identifier });
     return { state: "idle", label, active: null };
   }
-  if (held.length) return { state: "idle", label: `${held.length} việc cần làm`, active: null };
+  if (held.length) return { state: "idle", label: tr("presence.tasksToDo", { count: held.length }), active: null };
   const idle = s.tick - (s.emptySince[p.id] ?? 0);
-  if (idle >= SIM_SLEEP_AFTER_TICKS) return { state: "sleepy", label: "Đang ngủ", active: null };
-  return { state: "idle", label: "Đang rảnh", active: null };
+  if (idle >= SIM_SLEEP_AFTER_TICKS) return { state: "sleepy", label: tr("presence.asleep"), active: null };
+  return { state: "idle", label: tr("presence.idle"), active: null };
 }
 
 export function simulationSnapshot(s: SimState): Snapshot {

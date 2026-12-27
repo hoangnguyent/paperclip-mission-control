@@ -6,16 +6,18 @@
  * Titles and questions are written by agents, so everything is validated here and rendered as plain
  * text; links are kept only when they are paths inside Paperclip.
  */
+import type { MessageKey, Translate } from "../shared/i18n/index.js";
 import type { PersonView } from "../shared/types.js";
+import { knownKey } from "./format.js";
 
 export interface WaitingItem {
   id: string;
   /** Who asks; null for system alerts. */
   who: string | null;
-  /** What is asked, in the asker's words. */
+  /** What is asked, in the asker's words; "" when there is none (show t("waiting.noText")). */
   text: string;
-  /** Kind of request, as a short label. */
-  kind: string;
+  /** Kind of request: dictionary key of a short label. */
+  kind: MessageKey;
   /** Something broke (failed run, budget stop…) rather than a question. */
   problem: boolean;
   taskCode: string | null;
@@ -38,29 +40,11 @@ const str = (v: unknown): string | null => {
 
 const PROBLEMS = new Set(["failed_run", "agent_error_alert", "budget_alert", "blocker_attention", "recovery_action"]);
 
-const SOURCE_LABEL: Record<string, string> = {
-  approval: "Phê duyệt",
-  decision: "Quyết định",
-  join_request: "Xin tham gia",
-  recovery_action: "Khôi phục",
-  blocker_attention: "Bị chặn",
-  review: "Duyệt",
-  failed_run: "Lượt chạy lỗi",
-  budget_alert: "Ngân sách",
-  agent_error_alert: "Agent lỗi",
-};
-
-const INTERACTION_LABEL: Record<string, string> = {
-  ask_user_questions: "Câu hỏi",
-  suggest_tasks: "Đề xuất việc",
-  request_item_verdicts: "Duyệt từng mục",
-  connection_intent: "Kết nối",
-};
-
-function kindLabel(source: string, metadata: Dict): string {
-  if (source === "issue_thread_interaction") return INTERACTION_LABEL[String(metadata.kind)] ?? "Xác nhận";
-  if (source === "review" && metadata.reviewAttentionState === "stalled") return "Bị chặn";
-  return SOURCE_LABEL[source] ?? "Cần xem";
+/** Dictionary key of the kind of request; the component translates it. */
+function kindKey(source: string, metadata: Dict): MessageKey {
+  if (source === "issue_thread_interaction") return knownKey("interactionKind", String(metadata.kind)) ?? "interactionKind.other";
+  if (source === "review" && metadata.reviewAttentionState === "stalled") return "waitingKind.blocker_attention";
+  return knownKey("waitingKind", source) ?? "waitingKind.other";
 }
 
 /** Only paths inside Paperclip: no scheme, no `//host`, no backslash or control character. */
@@ -95,8 +79,8 @@ export function parseWaiting(raw: unknown): WaitingItem[] {
       who: str(dict(i.requester).name) ?? str(i.originAgentName) ?? str(detail.agentName),
       text:
         str(detail.firstQuestionText) ?? str(detail.promptExcerpt) ?? str(detail.summaryExcerpt)
-        ?? str(detail.failureReasonExcerpt) ?? str(detail.firstTaskTitle) ?? str(subject.title) ?? str(i.whyNow) ?? "(không có nội dung)",
-      kind: kindLabel(source, metadata),
+        ?? str(detail.failureReasonExcerpt) ?? str(detail.firstTaskTitle) ?? str(subject.title) ?? str(i.whyNow) ?? "",
+      kind: kindKey(source, metadata),
       problem: PROBLEMS.has(source) || (source === "review" && metadata.reviewAttentionState === "stalled"),
       taskCode: str(task.identifier),
       taskTitle: str(task.title),
@@ -110,39 +94,41 @@ export function parseWaiting(raw: unknown): WaitingItem[] {
 }
 
 /**
- * The person's box is called "Bạn" ("you"): the person Paperclip's own "Human only" setting means. The worker still says "Board".
- * An AI that directs the group one day is an agent with a box of its own; it never stands in for this one.
+ * The person's box is called "Human" ("Bạn" in Vietnamese): the person Paperclip's own "Human only" setting means.
+ * The worker still says "Board". An AI that directs the group one day is an agent with a box of its own; it never
+ * stands in for this one.
  */
-export const humanName = (name: string | null | undefined): string => (name ?? "Board").replace(/^Board\b/, "Bạn");
+export const humanName = (name: string | null | undefined, t: Translate): string =>
+  (name ?? "Board").replace(/^Board\b/, t("human.name"));
 
 /**
  * The user's own box. The worker only sends one while the user holds a task, but agents ask through cards,
  * so the box is always drawn and says how many cards wait. `items` null: the list could not be read yet.
  */
-export function withHuman(all: PersonView[], userId: string | null, items: WaitingItem[] | null): PersonView[] {
-  const people = all.map((p) => (p.kind === "user" ? { ...p, name: humanName(p.name) } : p));
+export function withHuman(all: PersonView[], userId: string | null, items: WaitingItem[] | null, t: Translate): PersonView[] {
+  const people = all.map((p) => (p.kind === "user" ? { ...p, name: humanName(p.name, t) } : p));
   const n = items?.length ?? 0;
   const oldest = (items ?? []).map((i) => i.since).filter((s): s is string => !!s).sort()[0] ?? null;
-  const asks = n ? { state: "waiting" as const, stateLabel: `${n} việc chờ bạn`, stateSince: oldest } : null;
+  const asks = n ? { state: "waiting" as const, stateLabel: t("human.waiting", { count: n }), stateSince: oldest } : null;
   const mine = people.find((p) => p.id === `user:${userId}`) ?? people.find((p) => p.kind === "user");
   if (mine) return asks ? people.map((p) => (p === mine ? { ...p, ...asks } : p)) : people;
   return [{
-    id: `user:${userId ?? "board"}`, departmentId: null, kind: "user", name: "Bạn", title: null, role: null, reportsTo: null, paletteId: null,
+    id: `user:${userId ?? "board"}`, departmentId: null, kind: "user", name: t("human.name"), title: null, role: null, reportsTo: null, paletteId: null,
     customAvatarUrl: null, agentStatus: null, activeTaskId: null, lastActivityAt: null, stats: { received24h: 0, passed24h: 0, closed24h: 0 },
-    state: "idle", stateLabel: items ? "Không có gì chờ" : "Đang kiểm tra…", stateSince: null, ...asks,
+    state: "idle", stateLabel: items ? t("human.nothingWaiting") : t("human.checking"), stateSince: null, ...asks,
   }, ...people];
 }
 
-/** "vừa xong", "5 phút", "2 giờ 5 phút", "3 ngày". */
-export function waitedFor(since: string | null, nowMs: number): string {
-  const t = since ? Date.parse(since) : NaN;
-  if (!Number.isFinite(t)) return "";
-  const min = Math.floor((nowMs - t) / 60_000);
-  if (min < 1) return "vừa xong";
-  if (min < 60) return `${min} phút`;
+/** "just now", "5 min", "2 h 5 min", "3 days". */
+export function waitedFor(since: string | null, nowMs: number, t: Translate): string {
+  const at = since ? Date.parse(since) : NaN;
+  if (!Number.isFinite(at)) return "";
+  const min = Math.floor((nowMs - at) / 60_000);
+  if (min < 1) return t("waited.justNow");
+  if (min < 60) return t("duration.minutes", { count: min });
   const h = Math.floor(min / 60);
-  if (h < 24) return min % 60 ? `${h} giờ ${min % 60} phút` : `${h} giờ`;
-  return `${Math.floor(h / 24)} ngày`;
+  if (h < 24) return min % 60 ? t("duration.hoursMinutes", { hours: h, minutes: min % 60 }) : t("duration.hours", { count: h });
+  return t("waited.days", { count: Math.floor(h / 24) });
 }
 
 /**
