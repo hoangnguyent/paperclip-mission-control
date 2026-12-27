@@ -1,22 +1,20 @@
 /**
  * Formatting helpers for the Org Flow UI. Pure functions, no React, no DOM.
- * Every user-facing string is Vietnamese.
+ * User-facing text comes from the dictionaries in shared/i18n: callers pass `t` (see ui/i18n.tsx).
  */
+import { DICTIONARIES, type MessageKey, type Translate } from "../shared/i18n/index.js";
 import type { Pose, ProgressSource } from "../shared/types.js";
 
-export const STATUS_LABEL: Record<string, string> = {
-  backlog: "Để sau",
-  todo: "Cần làm",
-  in_progress: "Đang làm",
-  in_review: "Chờ duyệt",
-  blocked: "Bị chặn",
-  done: "Xong",
-  cancelled: "Đã hủy",
-};
+/** `prefix.value` when the dictionary has it, else null (values come from Paperclip and may be new). */
+export function knownKey(prefix: string, value: string): MessageKey | null {
+  const key = `${prefix}.${value}`;
+  return Object.prototype.hasOwnProperty.call(DICTIONARIES.en, key) ? (key as MessageKey) : null;
+}
 
-export function statusLabel(status: string | null | undefined): string {
+export function statusLabel(status: string | null | undefined, t: Translate): string {
   if (!status) return "—";
-  return STATUS_LABEL[status] ?? status.replace(/_/g, " ");
+  const key = knownKey("status", status);
+  return key ? t(key) : status.replace(/_/g, " ");
 }
 
 export function isClosedStatus(status: string | null | undefined): boolean {
@@ -24,7 +22,7 @@ export function isClosedStatus(status: string | null | undefined): boolean {
 }
 
 /**
- * Same rule as the worker's isStatusRegression (src/worker/history.ts), so "Trả lại" means the
+ * Same rule as the worker's isStatusRegression (src/worker/history.ts), so "Sent back" means the
  * same thing everywhere: review → rework (todo/in_progress) or a closed task reopened
  * (done → todo/in_progress/in_review). Parking moves (backlog, blocked) and cancellations are not.
  * (The worker also counts a task in review handed back DOWN the chain to a previous holder; that
@@ -56,52 +54,51 @@ export function statusColorVar(status: string | null | undefined): string {
   }
 }
 
-export const SOURCE_LABEL: Record<ProgressSource, string> = {
-  reported: "do agent báo",
-  checklist: "tính theo danh sách trong kế hoạch",
-  children: "tính theo việc con đã đóng",
-  status: "ước lượng theo trạng thái",
-};
+export function sourceLabel(source: ProgressSource | null | undefined, t: Translate): string {
+  const key = source ? knownKey("progressSource", source) : null;
+  return key ? t(key) : "";
+}
 
-const PRIORITY_LABEL: Record<string, string> = { critical: "khẩn cấp", urgent: "khẩn cấp", high: "cao", medium: "vừa", low: "thấp" };
-export const priorityLabel = (p: string): string => PRIORITY_LABEL[p] ?? p;
+export function priorityLabel(p: string, t: Translate): string {
+  const key = knownKey("priority", p);
+  return key ? t(key) : p;
+}
 
 /** Paperclip's state of a card (question or confirmation). */
-const CARD_STATUS_LABEL: Record<string, string> = {
-  pending: "đang chờ", accepted: "đã đồng ý", rejected: "đã từ chối", answered: "đã trả lời",
-  expired: "đã hết hạn", cancelled: "đã hủy", failed: "bị lỗi", unknown: "không rõ",
-};
-export const cardStatusLabel = (s: string): string => CARD_STATUS_LABEL[s] ?? s;
+export function cardStatusLabel(s: string, t: Translate): string {
+  const key = knownKey("cardStatus", s);
+  return key ? t(key) : s;
+}
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
-/** Compact duration: "dưới 1 phút", "7 phút", "2 giờ 5 phút", "3 ngày 4 giờ". */
-export function formatDuration(ms: number): string {
-  if (!Number.isFinite(ms) || ms < MIN) return "dưới 1 phút";
-  if (ms < HOUR) return `${Math.floor(ms / MIN)} phút`;
+/** Compact duration: "less than 1 min", "7 min", "2 h 5 min", "3 d 4 h". */
+export function formatDuration(ms: number, t: Translate): string {
+  if (!Number.isFinite(ms) || ms < MIN) return t("duration.underMinute");
+  if (ms < HOUR) return t("duration.minutes", { count: Math.floor(ms / MIN) });
   if (ms < DAY) {
     const h = Math.floor(ms / HOUR);
     const m = Math.floor((ms % HOUR) / MIN);
-    return m ? `${h} giờ ${m} phút` : `${h} giờ`;
+    return m ? t("duration.hoursMinutes", { hours: h, minutes: m }) : t("duration.hours", { count: h });
   }
   const d = Math.floor(ms / DAY);
   const h = Math.floor((ms % DAY) / HOUR);
-  return h ? `${d} ngày ${h} giờ` : `${d} ngày`;
+  return h ? t("duration.daysHours", { days: d, hours: h }) : t("duration.days", { count: d });
 }
 
-/** Relative time in the past: "vừa xong", "3 phút trước", "2 giờ trước", "hôm qua", "4 ngày trước". */
-export function relativeTime(iso: string | null | undefined, nowMs: number): string {
+/** Relative time in the past: "now", "3 min ago", "2 h ago", "yesterday", "4 d ago". */
+export function relativeTime(iso: string | null | undefined, nowMs: number, t: Translate): string {
   if (!iso) return "—";
-  const t = Date.parse(iso);
-  if (!Number.isFinite(t)) return "—";
-  const diff = nowMs - t;
-  if (diff < 45_000) return "vừa xong";
-  if (diff < HOUR) return `${Math.max(1, Math.round(diff / MIN))} phút trước`;
-  if (diff < DAY) return `${Math.floor(diff / HOUR)} giờ trước`;
-  if (diff < 2 * DAY) return "hôm qua";
-  return `${Math.floor(diff / DAY)} ngày trước`;
+  const at = Date.parse(iso);
+  if (!Number.isFinite(at)) return "—";
+  const diff = nowMs - at;
+  if (diff < 45_000) return t("relative.now");
+  if (diff < HOUR) return t("relative.minutes", { count: Math.max(1, Math.round(diff / MIN)) });
+  if (diff < DAY) return t("relative.hours", { count: Math.floor(diff / HOUR) });
+  if (diff < 2 * DAY) return t("relative.yesterday");
+  return t("relative.days", { count: Math.floor(diff / DAY) });
 }
 
 /** "14:05" in local time. */
@@ -112,12 +109,12 @@ export function clockTime(iso: string | number | null | undefined): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-/** Full local date and time, for tooltips. */
-export function fullDateTime(iso: string | null | undefined): string {
+/** Full local date and time, for tooltips. `intlTag` from useI18n(), e.g. "vi-VN". */
+export function fullDateTime(iso: string | null | undefined, intlTag: string): string {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return `${d.toLocaleDateString("vi-VN", { day: "numeric", month: "long" })}, ${clockTime(d.getTime())}`;
+  return `${d.toLocaleDateString(intlTag, { day: "numeric", month: "long" })}, ${clockTime(d.getTime())}`;
 }
 
 export function firstName(name: string): string {

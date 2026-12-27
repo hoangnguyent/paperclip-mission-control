@@ -1,8 +1,11 @@
 /**
  * Departments derived from the reporting chain. Paperclip has no department concept:
  * a department is the subtree under one direct report of a top-level agent. Pure module.
+ * A derived name is a key (shared/i18n), so the page says it in the viewer's language; a name
+ * written in the settings is kept as written.
  */
 
+import { renderText, type Text, type Translate } from "../shared/i18n/index.js";
 import type { DepartmentView } from "../shared/types.js";
 
 export interface DepartmentAgent {
@@ -15,32 +18,38 @@ export interface DepartmentAgent {
 
 export interface DepartmentNameOverride { lead: string; name: string }
 
+type DepartmentKey = "department.graphics" | "department.communications" | "department.infrastructure" | "department.library"
+  | "department.administration" | "department.sales" | "department.development" | "department.legal" | "department.people" | "department.research";
+
 /** Title keywords → department name, checked in this order. */
-const TITLE_RULES: Array<[RegExp, string]> = [
-  [/grafic|graphic|design/, "Thiết kế"],
-  [/communicat|comunicazion|marketing|social/, "Truyền thông"],
-  [/\b(cio|cto|it)\b|system|sistem|infrastruct|infrastrutt|network|\breti?\b|devops|sysadmin/, "Hạ tầng kỹ thuật"],
-  [/librar|bibliotec|knowledge|archiv|documentation|documentazion/, "Thư viện"],
-  [/financ|finanz|accounting|contabil|\badmin/, "Hành chính"],
-  [/sales|vendit/, "Bán hàng"],
-  [/engineer|developer|software|svilupp/, "Phát triển"],
-  [/legal/, "Pháp lý"],
-  [/\bhr\b|people|human resources|risorse umane/, "Nhân sự"],
+const TITLE_RULES: Array<[RegExp, DepartmentKey]> = [
+  [/grafic|graphic|design/, "department.graphics"],
+  [/communicat|comunicazion|marketing|social/, "department.communications"],
+  [/\b(cio|cto|it)\b|system|sistem|infrastruct|infrastrutt|network|\breti?\b|devops|sysadmin/, "department.infrastructure"],
+  [/librar|bibliotec|knowledge|archiv|documentation|documentazion/, "department.library"],
+  [/financ|finanz|accounting|contabil|\badmin/, "department.administration"],
+  [/sales|vendit/, "department.sales"],
+  [/engineer|developer|software|svilupp/, "department.development"],
+  [/legal/, "department.legal"],
+  [/\bhr\b|people|human resources|risorse umane/, "department.people"],
 ];
 
-const ROLE_NAMES: Record<string, string> = {
-  designer: "Thiết kế",
-  cmo: "Truyền thông",
-  cto: "Hạ tầng kỹ thuật",
-  devops: "Hạ tầng kỹ thuật",
-  engineer: "Phát triển",
-  researcher: "Nghiên cứu",
+const ROLE_NAMES: Record<string, DepartmentKey> = {
+  designer: "department.graphics",
+  cmo: "department.communications",
+  cto: "department.infrastructure",
+  devops: "department.infrastructure",
+  engineer: "department.development",
+  researcher: "department.research",
 };
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
-/** Name for a department led by `lead`: override, then title keywords, then role, then "Nhóm <Name>". */
-export function departmentName(lead: DepartmentAgent, overrides: DepartmentNameOverride[] = []): string {
+/**
+ * Name for a department led by `lead`: override (a plain string, as written), then title keywords,
+ * then role, then "<Name>'s team" (texts to translate).
+ */
+export function departmentName(lead: DepartmentAgent, overrides: DepartmentNameOverride[] = []): string | Text {
   const leadName = lead.name.trim().toLowerCase();
   const hit = overrides.find((o) => {
     const key = o.lead.trim().toLowerCase();
@@ -48,10 +57,10 @@ export function departmentName(lead: DepartmentAgent, overrides: DepartmentNameO
   });
   if (hit && hit.name.trim()) return hit.name.trim();
   const title = (lead.title ?? "").toLowerCase();
-  if (title) for (const [re, name] of TITLE_RULES) if (re.test(title)) return name;
+  if (title) for (const [re, key] of TITLE_RULES) if (re.test(title)) return { key };
   const byRole = lead.role ? ROLE_NAMES[lead.role.toLowerCase()] : undefined;
-  if (byRole) return byRole;
-  return `Nhóm ${firstName(lead.name)}`;
+  if (byRole) return { key: byRole };
+  return { key: "department.teamOf", params: { name: firstName(lead.name) } };
 }
 
 /**
@@ -85,7 +94,8 @@ export interface DepartmentResult {
   departmentOf: Map<string, string>;
 }
 
-export function computeDepartments(agents: DepartmentAgent[], overrides: DepartmentNameOverride[] = []): DepartmentResult {
+/** `t` (the settings' language) writes each name in full; derived names also keep their key in nameText. */
+export function computeDepartments(agents: DepartmentAgent[], overrides: DepartmentNameOverride[], t: Translate): DepartmentResult {
   const managers = effectiveManagers(agents);
   const children = new Map<string, DepartmentAgent[]>();
   for (const a of agents) {
@@ -99,6 +109,7 @@ export function computeDepartments(agents: DepartmentAgent[], overrides: Departm
   const tops = agents.filter((a) => !managers.get(a.id)).sort(byName);
 
   const departments: DepartmentView[] = [];
+  const raw = new Map<string, string | Text>();
   const departmentOf = new Map<string, string>();
   for (const top of tops) {
     for (const lead of [...(children.get(top.id) ?? [])].sort(byName)) {
@@ -113,16 +124,25 @@ export function computeDepartments(agents: DepartmentAgent[], overrides: Departm
         departmentOf.set(cur.id, lead.id);
         queue.push(...[...(children.get(cur.id) ?? [])].sort(byName));
       }
-      departments.push({ id: lead.id, name: departmentName(lead, overrides), leadId: lead.id, memberIds });
+      const name = departmentName(lead, overrides);
+      raw.set(lead.id, name);
+      departments.push({ id: lead.id, name: typeof name === "string" ? name : renderText(name, t), leadId: lead.id, memberIds });
     }
   }
 
-  // Same name twice → "Thiết kế · Giulia", "Thiết kế · Marco".
+  // Same name twice → "Graphics · Giulia", "Graphics · Marco".
   const counts = new Map<string, number>();
   for (const d of departments) counts.set(d.name, (counts.get(d.name) ?? 0) + 1);
   const leadName = new Map(agents.map((a) => [a.id, a.name]));
   for (const d of departments) {
-    if ((counts.get(d.name) ?? 0) > 1) d.name = `${d.name} · ${firstName(leadName.get(d.leadId) ?? "")}`;
+    const name = raw.get(d.id)!;
+    const text: Text | null = (counts.get(d.name) ?? 0) > 1
+      ? { key: "department.withLead", params: { name, lead: firstName(leadName.get(d.leadId) ?? "") } }
+      : typeof name === "string" ? null : name;
+    if (text) {
+      d.name = renderText(text, t);
+      d.nameText = text;
+    }
   }
   return { departments, departmentOf };
 }

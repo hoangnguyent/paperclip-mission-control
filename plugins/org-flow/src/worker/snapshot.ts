@@ -7,6 +7,7 @@ import { AGENT_ROLE_LABELS } from "@paperclipai/shared";
 import type {
   FeedRecord, GroupView, OrgFlowSettings, PersonView, Snapshot, TaskView,
 } from "../shared/types.js";
+import { localeOf, renderText, translator, type Text } from "../shared/i18n/index.js";
 import { STANDALONE_COLOR, STANDALONE_GROUP_ID } from "../shared/types.js";
 import { colorForGroup } from "./colors.js";
 import { computeDepartments } from "./departments.js";
@@ -184,6 +185,8 @@ function maxIso(...values: Array<string | null | undefined>): string | null {
 
 export function deriveSnapshot(input: DeriveInput): Snapshot {
   const { base, settings, now } = input;
+  /** Writes texts out in the settings' language, for readers of the snapshot that do not translate keys. */
+  const say = translator(localeOf(settings));
   const keepMs = settings.keepClosedHours * HOUR_MS;
 
   const visible = base.issues.filter((i) => {
@@ -266,7 +269,7 @@ export function deriveSnapshot(input: DeriveInput): Snapshot {
     if (gid === STANDALONE_GROUP_ID) {
       const counts = countChildren(list.map((t) => t.status));
       groups.push({
-        id: STANDALONE_GROUP_ID, identifier: null, title: "Việc riêng", color: STANDALONE_COLOR, status: null,
+        id: STANDALONE_GROUP_ID, identifier: null, title: say("group.standalone"), titleText: { key: "group.standalone" }, color: STANDALONE_COLOR, status: null,
         progress: ratioPercent(counts.done, counts.total), childrenTotal: counts.total, childrenDone: counts.done,
         holderIds: openHolders, updatedAt: lastUpdate,
       });
@@ -277,7 +280,8 @@ export function deriveSnapshot(input: DeriveInput): Snapshot {
     groups.push({
       id: gid,
       identifier: parent?.identifier ?? null,
-      title: parent?.title ?? "Việc lớn",
+      title: parent?.title ?? say("group.parent"),
+      ...(parent?.title ? {} : { titleText: { key: "group.parent" } as Text }),
       color: colorForGroup(gid),
       status: parent?.status ?? null,
       progress: parent?.status === "done" ? 100 : ratioPercent(counts.done, counts.total),
@@ -303,6 +307,7 @@ export function deriveSnapshot(input: DeriveInput): Snapshot {
   const { departments, departmentOf } = computeDepartments(
     agents.filter((a) => a.status !== "terminated"),
     settings.departmentNames ?? [],
+    say,
   );
   const userIds = [...holders].filter((h) => h.startsWith("user:")).sort();
 
@@ -375,7 +380,8 @@ export function deriveSnapshot(input: DeriveInput): Snapshot {
       customAvatarUrl: a.customAvatarAssetId ? `/api/assets/${a.customAvatarAssetId}/content` : null,
       agentStatus: a.status,
       state: presence.state,
-      stateLabel: presence.label,
+      stateLabel: renderText(presence.label, say),
+      stateText: presence.label,
       stateSince: presence.since,
       activeTaskId: presence.activeTaskId,
       lastActivityAt,
@@ -400,7 +406,8 @@ export function deriveSnapshot(input: DeriveInput): Snapshot {
       customAvatarUrl: null,
       agentStatus: null,
       state: presence.state,
-      stateLabel: presence.label,
+      stateLabel: renderText(presence.label, say),
+      stateText: presence.label,
       stateSince: presence.since,
       activeTaskId: presence.activeTaskId,
       lastActivityAt: s?.lastActivityAt ?? null,

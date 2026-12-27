@@ -2,8 +2,23 @@
  * Derived view data (pure): group ordering, tasks held by each person, live counts,
  * connection health. Kept out of the components so it can be unit-tested.
  */
-import { STANDALONE_GROUP_ID, type FeedRecord, type GroupView, type PersonView, type TaskView } from "../shared/types.js";
+import { STANDALONE_GROUP_ID, type FeedRecord, type GroupView, type PersonView, type Snapshot, type TaskView } from "../shared/types.js";
+import { DICTIONARIES, renderText, type MessageKey, type Translate } from "../shared/i18n/index.js";
 import { formatDuration, isClosedStatus, naturalCompare } from "./format.js";
+
+/**
+ * The snapshot in the page's language: labels and names the worker sent as keys are said again with `t`.
+ * The keys are dropped afterwards, so a later change to a label (a flash) cannot leave a stale one behind.
+ * Texts the worker sent without a key (names written by people) stay as they are.
+ */
+export function localizeSnapshot(snap: Snapshot, t: Translate): Snapshot {
+  return {
+    ...snap,
+    people: snap.people.map(({ stateText, ...p }) => (stateText ? { ...p, stateLabel: renderText(stateText, t) } : p)),
+    groups: snap.groups.map(({ titleText, ...g }) => (titleText ? { ...g, title: renderText(titleText, t) } : g)),
+    departments: snap.departments?.map(({ nameText, ...d }) => (nameText ? { ...d, name: renderText(nameText, t) } : d)),
+  };
+}
 
 export function isGroupDone(g: GroupView): boolean {
   if (g.status && isClosedStatus(g.status)) return true;
@@ -118,10 +133,10 @@ export function connectionState(i: ConnectionInput): ConnectionState {
   return "live";
 }
 
-export const CONNECTION_LABEL: Record<ConnectionState, string> = {
-  live: "Trực tiếp",
-  connecting: "Đang kết nối…",
-  offline: "Mất kết nối",
+export const CONNECTION_LABEL: Record<ConnectionState, MessageKey> = {
+  live: "connection.live",
+  connecting: "connection.connecting",
+  offline: "connection.offline",
 };
 
 /** Merge feed lists (any order), de-duplicated by id, newest first, capped. */
@@ -145,7 +160,7 @@ export const OTHERS_ID = "__of_others";
  * Re-assigns open tasks held by unknown people to the "Others" bucket and returns the bucket
  * person (null when not needed), so no open task is ever invisible.
  */
-export function bucketUnknownHolders(tasks: TaskView[], people: PersonView[]): { tasks: TaskView[]; others: PersonView | null } {
+export function bucketUnknownHolders(tasks: TaskView[], people: PersonView[], t: Translate): { tasks: TaskView[]; others: PersonView | null } {
   const known = new Set(people.map((p) => p.id));
   let n = 0;
   const out = tasks.map((t) => {
@@ -157,15 +172,15 @@ export function bucketUnknownHolders(tasks: TaskView[], people: PersonView[]): {
   const others: PersonView = {
     id: OTHERS_ID,
     kind: "agent",
-    name: "Khác",
-    title: "Người giữ việc ngoài sơ đồ",
+    name: t("others.name"),
+    title: t("others.title"),
     role: null,
     reportsTo: null,
     paletteId: null,
     customAvatarUrl: null,
     agentStatus: null,
     state: "idle",
-    stateLabel: `${n} việc`,
+    stateLabel: t("others.tasks", { count: n }),
     stateSince: null,
     activeTaskId: null,
     lastActivityAt: null,
@@ -174,14 +189,17 @@ export function bucketUnknownHolders(tasks: TaskView[], people: PersonView[]): {
   return { tasks: out, others };
 }
 
+/** "Asleep" in any language: the worker (still Vietnamese until it sends keys) and the simulator (page language). */
+const ASLEEP_LABELS = new Set(Object.values(DICTIONARIES).map((d) => d["presence.asleep"]));
+
 /**
- * Label shown under a person. The worker says just "Đang ngủ"; the UI adds how long, from
- * `stateSince`, so the quiet state reads as alive ("Ngủ 2 giờ").
+ * Label shown under a person. The worker says just "Asleep"; the UI adds how long, from
+ * `stateSince`, so the quiet state reads as alive ("Asleep for 2 h").
  */
-export function displayLabel(p: Pick<PersonView, "state" | "stateLabel" | "stateSince">, nowMs: number): string {
-  if (p.state === "sleepy" && p.stateLabel === "Đang ngủ" && p.stateSince) {
+export function displayLabel(p: Pick<PersonView, "state" | "stateLabel" | "stateSince">, nowMs: number, t: Translate): string {
+  if (p.state === "sleepy" && ASLEEP_LABELS.has(p.stateLabel) && p.stateSince) {
     const ms = nowMs - Date.parse(p.stateSince);
-    if (Number.isFinite(ms) && ms >= 60_000) return `Ngủ ${formatDuration(ms)}`;
+    if (Number.isFinite(ms) && ms >= 60_000) return t("presence.asleepFor", { duration: formatDuration(ms, t) });
   }
   return p.stateLabel;
 }
