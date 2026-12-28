@@ -66,6 +66,13 @@ services:
         target: /plugins
         read_only: true
         bind: { create_host_path: false }
+      # Tài nguyên dùng chung (hình, mẫu, tài liệu): một nơi cho mọi agent, plugin và công cụ cùng đọc, không chép
+      # vào từng nơi. Chỉ đọc, cùng lý do với /plugins. Thêm hay sửa tài nguyên thì làm trên máy, ở ${AMC_DATA}/sources.
+      - type: bind
+        source: "${AMC_DATA}/sources"
+        target: /sources
+        read_only: true
+        bind: { create_host_path: false }
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 4g

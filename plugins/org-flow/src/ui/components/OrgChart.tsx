@@ -9,6 +9,7 @@ import { rovingNext } from "../poll.js";
 import { fitScale } from "../viewport.js";
 import { FLIGHT_MS, type Flight } from "../presence.js";
 import { arrowLabel, arrowPath, type Arrow } from "../arrows.js";
+import { hoverText } from "../hover.js";
 
 export type Selection = { type: "task" | "person"; id: string };
 
@@ -220,6 +221,8 @@ function Arrows({ arrows, layout, uid }: { arrows: Arrow[]; layout: OrgLayout; u
 export interface OrgChartProps {
   people: PersonView[];
   held: Map<string, TaskView[]>;
+  /** Every task on the page, closed ones included: the tooltip says what each person just finished. */
+  allTasks: TaskView[];
   groupColor: (groupId: string) => string;
   groupTitle: (groupId: string) => string;
   layout: OrgLayout;
@@ -239,7 +242,7 @@ export interface OrgChartProps {
 
 
 export function OrgChart(props: OrgChartProps) {
-  const { people, held, layout, chipW, selected, focusGroup, touched, touchColor, flights, onSelect } = props;
+  const { people, held, allTasks, layout, chipW, selected, focusGroup, touched, touchColor, flights, onSelect } = props;
   const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -358,7 +361,7 @@ export function OrgChart(props: OrgChartProps) {
                   onKeyDown={onActivate(pick)}
                   style={isTouched && touchColor ? ({ ["--of-tc" as string]: touchColor } as CSSProperties) : undefined}
                 >
-                  <title>{`${p.name}${p.title ? ` · ${p.title}` : ""}`}</title>
+                  <title>{hoverText(p, allTasks, t)}</title>
                   <rect className="of-hit" x={-half} y={-52} width={n.width} height={122} />
                   <rect className="of-focus" x={-half + 1} y={-53} width={n.width - 2} height={124} rx={10} />
                   <circle className="of-halo-bg" cx={0} cy={-12} r={33} />

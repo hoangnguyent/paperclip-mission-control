@@ -419,7 +419,7 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
           </div>
         )}
 
-        <WaitingStrip state={waiting} nowMs={Math.max(realNow, nowMs)} nav={nav} current={asked?.id ?? null} onPick={simOn ? undefined : (i) => answer(asked?.id === i.id ? null : i)} />
+        <WaitingStrip state={waiting} nowMs={Math.max(realNow, nowMs)} current={asked?.id ?? null} onPick={simOn ? undefined : (i) => answer(asked?.id === i.id ? null : i)} />
 
         <section
           className={`of-stage${asked ? " of-asking" : ""}`}
@@ -432,6 +432,7 @@ function OrgFlowPageInner({ context }: PluginPageProps) {
             <OrgChart
               people={people}
               held={held}
+              allTasks={tasks}
               groupColor={colorOf}
               groupTitle={titleOf}
               layout={layout}
