@@ -11,7 +11,9 @@ import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } f
 import { createPortal } from "react-dom";
 import { useHostLocation, useHostNavigation, usePluginData, type PluginWidgetProps } from "@paperclipai/plugin-sdk/ui";
 import { DATA_SNAPSHOT, type Snapshot } from "../../shared/types.js";
+import type { Locale, Translate } from "../../shared/i18n/index.js";
 import { I18nFromCompany, I18nProvider, useI18n, useI18nFor } from "../i18n.js";
+import { relabel, WRAP_BUTTON } from "../hostText.js";
 import { savePandas } from "../picture.js";
 import { useStyles } from "../styles.js";
 import { useWaiting } from "../useWaiting.js";
@@ -97,11 +99,27 @@ function useMenuSnapshot(companyId: string | undefined): Snapshot | null {
 }
 
 /** Mounted once for the whole app (appShellOverlay slot); draws only inside the left menu. */
+/** Keeps the words of every code block on the page in the chosen language, also after Paperclip redraws them. */
+function useHostCodeBlockLabels(locale: Locale, t: Translate): void {
+  useEffect(() => {
+    if (locale === "en" || typeof MutationObserver === "undefined") return;
+    const run = () => relabel(document.querySelectorAll(WRAP_BUTTON), t);
+    run();
+    // Paperclip puts back its English words each time the button is pressed (title and aria-pressed change).
+    const observer = new MutationObserver(run);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["title", "aria-pressed"] });
+    return () => observer.disconnect();
+  }, [locale, t]);
+}
+
 export function OrgFlowMenuEntry({ context }: PluginWidgetProps) {
   useStyles();
   const companyId = context.companyId ?? undefined;
   // Before the early return: the pandas are saved on every page, also where the menu entry is not drawn.
   const snap = useMenuSnapshot(companyId);
+  const { locale, t } = useI18nFor(snap?.settings);
+  // Also before the early return: code blocks are on every page.
+  useHostCodeBlockLabels(locale, t);
   const place = usePlaceUnderNewTask();
   useEffect(() => { setInMenu(!!place); }, [place]);
   useEffect(() => () => setInMenu(false), []);

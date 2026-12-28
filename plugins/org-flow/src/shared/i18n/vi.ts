@@ -192,6 +192,8 @@ export const vi: Record<MessageKey, Message> = {
   "hover.current": "Đang làm: {task}",
   "hover.noCurrent": "Đang làm: chưa có đầu việc",
   "hover.next": "Tiếp theo: {task}",
+  "hostCode.wrap": "Nhiều dòng",
+  "hostCode.unwrap": "Một dòng",
   "parents.label": "Đầu việc lớn",
   "parents.completed": "đã xong",
   "parents.progressAria": "xong {done}/{total}, {pct}%",
