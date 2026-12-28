@@ -1,10 +1,14 @@
-/** AMC addition: the strip on top of the page listing what waits for the human. A card opens in the panel on the right, the rest links to its page. */
-import type { HostNavigation } from "@paperclipai/plugin-sdk/ui";
+/**
+ * AMC addition: the strip on top of the page listing what waits for the human. Every row opens in the
+ * panel on the right, whatever its kind: a click here never leaves Org Flow. Rows that cannot be answered
+ * here (blocked, failed run…) show there with a link to their own page, which the user follows only if
+ * they choose to. Without `onPick` (simulation) the rows are plain text.
+ */
 import { useI18n } from "../i18n.js";
 import type { WaitingState } from "../useWaiting.js";
 import { waitedFor, type WaitingItem } from "../waiting.js";
 
-export function WaitingStrip({ state, nowMs, nav, current, onPick }: { state: WaitingState; nowMs: number; nav: HostNavigation; current: string | null; onPick?: (item: WaitingItem) => void }) {
+export function WaitingStrip({ state, nowMs, current, onPick }: { state: WaitingState; nowMs: number; current: string | null; onPick?: (item: WaitingItem) => void }) {
   const { t } = useI18n();
   const { items, failed } = state;
   const warning = failed ? <p className="of-wait-err" role="alert">{t("waitingStrip.failed")}</p> : null;
@@ -28,8 +32,8 @@ export function WaitingStrip({ state, nowMs, nav, current, onPick }: { state: Wa
               <span className="of-wait-age">{waited}</span>
             </>
           );
-          if (i.answer && onPick) return <li key={i.id}><button type="button" aria-pressed={current === i.id} onClick={() => onPick(i)}>{body}</button></li>;
-          return <li key={i.id}>{i.href ? <a {...nav.linkProps(i.href)}>{body}</a> : <div>{body}</div>}</li>;
+          if (onPick) return <li key={i.id}><button type="button" aria-pressed={current === i.id} onClick={() => onPick(i)}>{body}</button></li>;
+          return <li key={i.id}><div>{body}</div></li>;
         })}
       </ul>
     </section>
