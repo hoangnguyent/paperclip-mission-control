@@ -121,6 +121,8 @@ class Station:
         self.studio = Path(cfg["studio"]).resolve(strict=True)
         self.state = Path(cfg["state"]).resolve(strict=True)
         self.vendor = Path(cfg["vendor"]).resolve(strict=True)
+        # Thư mục tài nguyên chung của dự án (${AMC_DATA}/sources): chỉ đọc, không chép vào studio.
+        self.sources = Path(cfg["sources"]).resolve(strict=True) if cfg.get("sources") else None
         self.token = Path(cfg["token_file"]).read_text(encoding="ascii").strip()
         if len(self.token) < 32:
             raise SystemExit("token must have at least 32 characters")
@@ -186,16 +188,20 @@ class Station:
 
     # ---------- Blender ----------
     def pictures(self, listed):
-        """Ảnh dưới public/ mà cảnh được đọc: {tên file: nội dung}. Blender chỉ nhận bản chép, không thấy studio."""
+        """Ảnh dưới public/ hoặc sources/ mà cảnh được đọc: {tên file: nội dung}. Blender chỉ nhận bản chép, không thấy studio."""
         found = {}
         names = [n.strip() for n in text(listed, re.compile(r"^[^\r\n]{1,6000}$"), "images").split(",")]
         if len(names) > MAX_PICTURES:
             raise Refused(f"at most {MAX_PICTURES} images")
         for n in names:
-            p = inside(self.studio, "public", text(n, REL, "image path"))
+            text(n, REL, "image path")
+            if n.startswith("sources/") and self.sources:
+                p = inside(self.sources, n.removeprefix("sources/"))
+            else:
+                p = inside(self.studio, "public", n)
             magic = PICTURES.get(p.suffix.lower())
             if not magic or not p.is_file():
-                raise Refused(f"{n}: images must be .png or .jpg files under public/")
+                raise Refused(f"{n}: images must be .png or .jpg files under public/ or sources/")
             if p.stat().st_size > MAX_PICTURE_BYTES:
                 raise Refused(f"{n} is too large")
             if p.name in found:
@@ -290,10 +296,15 @@ class Station:
     def docker(self, job, args, timeout, capture=False):
         name = f"{self.cfg['name']}-render-{job.id}"
         (self.studio / "out").mkdir(exist_ok=True)
+        shared = []
+        if self.sources:
+            # Chỗ gắn có sẵn trên máy thì Docker không phải tạo nó trong public/ (gắn chỉ đọc).
+            (self.studio / "public" / "sources").mkdir(parents=True, exist_ok=True)
+            shared = ["-v", f"{self.sources}:/app/public/sources:ro"]
         cmd = ["docker", "run", "--rm", "--name", name, "--network", "none", "--cap-drop", "ALL",
                "--security-opt", "no-new-privileges", "--memory", self.cfg["remotion_memory"], "--cpus",
                str(self.cfg["remotion_cpus"]), "--pids-limit", "1024", "--shm-size", "1g", "--init",
-               "-v", f"{self.studio / 'src'}:/app/src:ro", "-v", f"{self.studio / 'public'}:/app/public:ro",
+               "-v", f"{self.studio / 'src'}:/app/src:ro", "-v", f"{self.studio / 'public'}:/app/public:ro", *shared,
                "-v", f"{self.studio / 'out'}:/app/out", self.cfg["remotion_image"], *args]
         with open(job.log, "wb") as log:
             p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE if capture else log,
@@ -451,10 +462,12 @@ TOOLS = {
     "blender_render": tool("Run blender/<film>/<script> on the Windows GPU. The script gets the out folder and mode "
                            "after '--' and may write only under out/blender/<film>/. frames (e.g. '0,20,44') reaches "
                            "the script as env SCENE_FRAMES. images: comma list of .png/.jpg under public/ (e.g. "
-                           "'xiangqi/png/board/rustic-pine.png'); load one with bpy.data.images.load(os.path.join("
+                           "'xiangqi/png/board/rustic-pine.png') or under the shared folder /sources, written "
+                           "'sources/<path>' (do not copy them); load one with bpy.data.images.load(os.path.join("
                            "os.environ['SCENE_IMAGES'], 'rustic-pine.png'))." + JOB,
                            ["film"], film=S, mode=S, script=S, frames=S, images=S),
-    "remotion_render": tool("Render a Remotion composition to out/<output> (.mp4)." + JOB,
+    "remotion_render": tool("Render a Remotion composition to out/<output> (.mp4). Files of the shared folder /sources "
+                            "are read in place with staticFile('sources/<path>'); do not copy them to public/." + JOB,
                             ["composition", "output"], composition=S, output=S),
     "remotion_still": tool("Render one frame of a composition to out/<output> (.png or .jpeg)." + JOB,
                            ["composition", "frame", "output"], composition=S, frame=N, output=S),
