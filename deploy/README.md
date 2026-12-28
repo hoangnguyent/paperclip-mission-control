@@ -12,6 +12,29 @@ mọi lệnh chạy trong PowerShell thường (không cần quyền quản tr�
 | Secret, cổng, tên | `D:\docker_volume\paperclip-<dự án>\.env` (mẫu: `.env.example`) |
 | Mount mã nguồn của dự án | `D:\docker_volume\paperclip-<dự án>\compose.project.yml` |
 | Dữ liệu | `...\postgres`, `...\paperclip`, `...\plugins`, `...\work` |
+| Tài nguyên dùng chung | `...\sources`, trong container là `/sources` (chỉ đọc) |
+
+## Một nơi chung cho tài nguyên
+
+Hình, mẫu, tài liệu mà nhiều agent, plugin hay công cụ cùng cần thì đặt **một lần** ở `D:\docker_volume\paperclip-<dự án>\sources`.
+Mọi thứ đọc từ đó: agent và plugin trong container ở `/sources`, công cụ chạy trên máy (như trạm render) ở đường dẫn trên máy.
+
+- Không chép cùng một tài nguyên vào từng agent, từng plugin, từng công cụ: các bản chép sẽ lệch nhau.
+- `/sources` chỉ đọc trong container (`deploy\compose.yml`). Thêm hay sửa tài nguyên thì làm trên máy, không nhờ agent ghi vào đó.
+- Khi thêm một agent, plugin hay công cụ mới, chỉ nó tới `/sources` (hoặc đường dẫn trên máy) thay vì gói tài nguyên kèm theo.
+
+Quyền, ai được làm gì (đã kiểm 2026-12-28 trên `paperclip-animation-company`, `RUN`):
+
+| Ai | `sources` | Cách cấp |
+|---|---|---|
+| Container (agent, plugin) | Đọc, không ghi | `read_only: true` trong `deploy\compose.yml` |
+| Agent (Claude Code trong container) | Đọc | Thêm `Read(//sources/**)` vào `--allowedTools` trong `agents\build.py`. Thiếu dòng này thì agent bị từ chối dù thư mục đã gắn |
+| Trạm render | Đọc tại chỗ | Khoá `"sources"` trong `station.json`. Blender nhận ảnh `sources/<đường dẫn>` qua `images`, Remotion đọc `staticFile('sources/<đường dẫn>')` |
+| Bạn, trên máy | Đọc, ghi | Thêm, sửa, xoá tài nguyên chỉ làm ở đây |
+
+Thư mục chung **chỉ cho đọc**. Agent ghi được vào đó thì một agent có thể sửa hay xoá thứ mà mọi tool khác đang dùng. Kết quả của agent
+nằm ở chỗ riêng của nó (ví dụ `out\`). Khi nào cần agent nộp tài nguyên mới cho cả nhóm dùng, thêm một thư mục nhận riêng có quyền ghi
+(giống hộp `inbox` của kho kiến thức), bạn xem rồi mới chuyển vào `sources`. Hiện chưa có thư mục nhận này.
 
 ## Cần có trước
 
@@ -28,7 +51,7 @@ $Name = 'paperclip-example'
 $Port = 3102
 $D = "D:\docker_volume\$Name"
 if (Test-Path "$D\.env") { throw "$D da co san, dung lai" }
-New-Item -ItemType Directory -Force "$D\postgres", "$D\paperclip", "$D\plugins", "$D\work" | Out-Null
+New-Item -ItemType Directory -Force "$D\postgres", "$D\paperclip", "$D\plugins", "$D\work", "$D\sources" | Out-Null
 function New-Secret([int]$n) { $b = New-Object byte[] $n; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); -join ($b | ForEach-Object { $_.ToString('x2') }) }
 $lines = @("PROJECT=$Name", "PORT=$Port", "AMC_DATA=$($D -replace '\\','/')", "POSTGRES_PASSWORD=$(New-Secret 24)", "BETTER_AUTH_SECRET=$(New-Secret 32)", "TOOL_SIGNING_SECRET=$(New-Secret 32)", "DISABLE_SIGN_UP=false")
 [IO.File]::WriteAllText("$D\.env", ($lines -join "`n") + "`n")
@@ -116,7 +139,7 @@ Trước khi tạo agent, chép [luật chung](agent-rules.md) vào tài liệu 
 
 Hiện Claude Code làm giúp bước này, bạn chỉ bấm duyệt:
 
-1. Soạn cấu hình trong `<thư mục dữ liệu>\agents\build.py`, bắt buộc `engine: cli`, không bỏ qua xin quyền.
+1. Soạn cấu hình trong `<thư mục dữ liệu>\agents\build.py`, bắt buộc `engine: cli`, không bỏ qua xin quyền. `--allowedTools` có `Read(//sources/**)`.
 2. Gọi `POST /api/cli-auth/challenges`; bạn mở link và bấm duyệt trong 10 phút.
 3. Tạo agent, so cấu hình với dữ liệu trong database (API che mật khẩu nên trông như bị lệch).
 4. Gọi `POST /api/cli-auth/revoke-current`, thử lại phải bị 401. Không thu hồi thì khoá sống 30 ngày.
@@ -160,6 +183,8 @@ Tạo một project, rồi giao một task nhỏ cho agent điều phối. Chỉ
 | Agent nhận task của agent khác rồi báo không tìm thấy script | Paperclip chạy agent trong thư mục của người giữ task trước, không theo `cwd` đã khai (`RUN`) | Chỉ dẫn agent dùng đường dẫn đầy đủ, lệnh luôn bắt đầu bằng `cd <thư mục> &&` |
 | Lượt chạy hiện `cancelled`, công cụ báo `Connection closed` khi chuyển task | Paperclip dừng lượt ngay khi đổi người giữ task (`RUN`) | Bình thường. Chỉ dẫn agent để việc chuyển task ở cuối lượt |
 | Build plugin báo `esbuild: not found` | Image đặt `NODE_ENV=production`, npm bỏ qua công cụ build (`RUN`) | Lệnh ở bước 9 đã có `--include=dev` |
+| Agent báo bị từ chối đọc `/sources` dù thư mục đã gắn | `--allowedTools` của agent chỉ có `Read(//work/**)` (`RUN`) | Thêm `Read(//sources/**)` vào `agents\build.py`, áp lại theo Bước 8 |
+| `up -d` báo `bind source path does not exist` với `...\sources` | Dự án tạo trước khi có thư mục chung | Tạo thư mục `sources` trống trong thư mục dữ liệu, chạy lại bước 3 |
 | Cảnh báo `unrecognized_model` | Claude trong image cũ hơn tên model | Dùng model image nhận ra; bản này: `claude-opus-5-5`, `claude-sonnet-5-5` |
 
 Đang có: `amc-poc` (3100, để thử tính năng và nâng cấp), `paperclip-animation-company` (3101, trạm render 38917).
