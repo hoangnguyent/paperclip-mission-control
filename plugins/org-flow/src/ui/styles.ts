@@ -453,6 +453,13 @@ export const CSS = `
 .of-menu .of-top-n{margin-left:auto}
 .of-top-n.of-bad{background:var(--of-crit,#C62828);color:#fff}
 
+/* AMC: Paperclip's own code blocks, on every page (Paperclip 2026.1221.0, MarkdownBody CodeBlock). Its Copy and
+   line-wrap buttons sit over the top right corner of the text and hid its end; the text now starts below them. */
+.paperclip-markdown .paperclip-markdown-codeblock > pre{padding-top:2.35rem!important}
+/* Copy shows its icon only, like the wrap button; its tooltip still says Copy / Copied!, and the icon turns into a check. */
+.paperclip-markdown-codeblock-copy .paperclip-markdown-codeblock-action-label{display:none}
+.paperclip-markdown-codeblock-copy{width:1.55rem;padding-inline:0!important}
+
 @media (prefers-reduced-motion: reduce){
   .of-bob,.of-zzz text,.of-typing circle,.of-thought circle.of-d,.of-spark path,.of-bang,.of-huh,.of-chip .of-in,.of-conn i,.of-latest .of-arrow-line{animation:none!important}
   .of-zzz text{opacity:.8}

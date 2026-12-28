@@ -27,6 +27,7 @@ Tài liệu này gọi tên các mục theo bản tiếng Việt.
 | `src/ui/layout.ts` | 1.8.1: hai góc ngoài của đường nối mỗi hàng bo tròn (bán kính 10px); đã chạy trên bản của dự án hoạt hình 2026-12-27 (`RUN`) |
 | `src/ui/components/WaitingStrip.tsx` | Sửa 2026-12-28: mọi dòng của dải **Việc chờ bạn** (cả "Bị chặn", "Lỗi chạy") mở khung bên phải; dải không còn link nào rời Flow. Việc không trả lời được tại chỗ có nút "Mở trang đầu việc" trong khung (`RUN` trên dự án hoạt hình) |
 | `src/ui/hover.ts`, `src/ui/components/OrgChart.tsx` | Mới 2026-12-28: tooltip của mỗi người nói **Vừa xong / Đang làm / Tiếp theo** thay cho tên và chức danh (đã có sẵn trên hình) |
+| `src/ui/hostText.ts`, `src/ui/components/Menu.tsx`, `src/ui/styles.ts` | Mới 2026-12-28: khối code trên **mọi trang Paperclip**: nút xuống dòng nói "Nhiều dòng" / "Một dòng" khi Language là Vietnamese; chữ bắt đầu dưới hai nút nên không bị che; nút Copy chỉ còn biểu tượng (rê chuột vẫn hiện Copy). Đây là thành phần của Paperclip (`MarkdownBody.tsx`, `CodeBlock`), Org Flow chỉ đổi chữ và CSS; Paperclip đổi tên lớp thì trở về như gốc (`RUN` trên dự án hoạt hình) |
 | `src/ui/waiting.ts`, `src/ui/presence.ts` | 1.5.0: ô của người dùng luôn hiện, kèm số việc đang chờ |
 | `src/ui`, `src/worker` (nhãn trạng thái, tên nhóm, phần thiết lập), `src/manifest.ts` | 1.6.0: dịch toàn bộ chữ hiện ra sang tiếng Việt |
 | `src/shared/i18n/`, `src/ui/i18n.tsx`, `src/worker/settings.ts` | Mới (1.7.0): hai từ điển `en`, `vi` và mục **Language** trong phần thiết lập; chữ của trang lấy từ từ điển |

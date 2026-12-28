@@ -201,6 +201,8 @@ export const en = {
   "hover.current": "Working on: {task}",
   "hover.noCurrent": "Working on: no task yet",
   "hover.next": "Next: {task}",
+  "hostCode.wrap": "Wrap lines",
+  "hostCode.unwrap": "Unwrap lines",
   "parents.label": "Parent tasks",
   "parents.completed": "completed",
   "parents.progressAria": "{done} of {total} closed, {pct}%",
