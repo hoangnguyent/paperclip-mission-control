@@ -48,6 +48,14 @@ Một việc có ba phần **Vào, Cách làm, Ra**. Cách làm do các agent t�
 Đặt ở cả ba chỗ: tài liệu quy trình, mẫu kế hoạch (bảng Vào/Ra và bảng đồ có sẵn), danh sách soát của người phản biện. Kiểm cả mẫu cũ:
 một mẫu ghi sẵn giá trị mặc định sẽ khiến agent tự đoán theo nó.
 
+## Bàn giao: đường dẫn trên máy người dùng, có nút Copy
+
+- Người dùng không vào được container và có thể chạy nhiều dự án cùng lúc. Khi chỉ chỗ xem kết quả, ghi đường dẫn **trên máy của họ**
+  (Windows), không ghi `/work/...`. Mỗi dự án có bảng đổi đường dẫn container sang máy trong tài liệu quy trình của nó.
+- Mỗi đường dẫn một khối code riêng (ba dấu backtick): Paperclip hiện nút Copy cho khối code, không có cho backtick một dòng (`SRC`:
+  `ui/src/components/MarkdownBody.tsx`, `CodeBlock`). Trong thẻ, khối code không đứng ở dòng đầu của `detailsMarkdown`, vì Paperclip
+  tách riêng dòng đầu (`IssueThreadInteractionCard.tsx`, `DecisionPanelMarkdown`).
+
 ## Chờ người dùng thì đổi trạng thái task
 
 - Đặt thẻ hỏi hay thẻ duyệt xong, đổi task sang `in_review` trước khi kết thúc lượt, giữ nguyên người nhận.
