@@ -81,6 +81,20 @@ class Paths(unittest.TestCase):
             with self.assertRaises(st.Refused, msg=bad):
                 self.s.pictures(bad)
 
+    def test_scene_images_from_the_shared_folder(self):
+        (self.root / "sources/q").mkdir(parents=True)
+        png = self.root / "sources/q/do-tot.png"
+        png.write_bytes(b"\x89PNG\r\n\x1a\n2")
+        s = st.Station({**st.DEFAULTS, "studio": self.root / "studio", "state": self.root / "state", "vendor": self.root / "vendor",
+                        "token_file": self.root / "token", "sources": self.root / "sources"})
+        self.assertEqual(s.pictures("sources/q/do-tot.png"), {"do-tot.png": png.read_bytes()})
+        for bad in ("sources/../secret/a.png", "sources/q/khong-co.png", "sources/../../token"):
+            with self.assertRaises(st.Refused, msg=bad):
+                s.pictures(bad)
+        # Không khai báo thư mục chung thì sources/ là thư mục con của public/, như trước.
+        with self.assertRaises(st.Refused):
+            self.s.pictures("sources/q/do-tot.png")
+
     def test_frame_diff_finds_what_moved(self):
         a = bytearray(b"\x64" * 200)  # 20 x 10
         b, noise = bytearray(a), bytearray(a)

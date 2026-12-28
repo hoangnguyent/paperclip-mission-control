@@ -28,6 +28,7 @@ Một việc có ba phần **Vào, Cách làm, Ra**. Cách làm do các agent t�
 - Có nhiều bản dùng được thì đó là phần Vào: hỏi người dùng.
 - Người làm thấy có đồ sẵn mà kế hoạch bảo làm mới thì dừng và báo lại, không âm thầm làm tiếp.
 - Mỗi dự án có một file kê đồ dùng lại được: là gì, ở đâu, cách dùng, giấy phép. Xong việc thì thêm thứ mới vào.
+- Tài nguyên dùng chung của dự án nằm ở `/sources` (chỉ đọc). Đọc thẳng từ đó, không chép vào thư mục làm việc của mình; cần sửa thì hỏi người dùng.
 
 ### 3. Người phản biện tự kiểm
 

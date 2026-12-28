@@ -51,9 +51,14 @@ Tạo `$D\station\station.json`, dùng dấu `/` trong đường dẫn:
   "state": "D:/docker_volume/paperclip-example/station",
   "vendor": "D:/docker_volume/paperclip-example/station/vendor",
   "token_file": "D:/docker_volume/paperclip-example/station/token",
-  "blender": "D:/work/tools/blender-5.3.1-windows-x64/blender.exe"
+  "blender": "D:/work/tools/blender-5.3.1-windows-x64/blender.exe",
+  "sources": "D:/docker_volume/paperclip-example/sources"
 }
 ```
+
+`sources` (không bắt buộc) là thư mục tài nguyên chung của dự án. Trạm chỉ đọc nó, không chép vào studio: Blender nhận ảnh
+`sources/<đường dẫn>` trong `images`, Remotion thấy nó ở `public/sources` (gắn chỉ đọc) và đọc bằng `staticFile('sources/<đường dẫn>')`.
+Có khoá này thì trạm tạo sẵn thư mục trống `public\sources` trong studio để làm chỗ gắn; đừng đặt file vào đó.
 
 Mặc định khác (cổng 38917, trần RAM, thời gian) ở `DEFAULTS` trong `station.py`; hai dự án cùng dùng trạm thì mỗi bên một `port`.
 

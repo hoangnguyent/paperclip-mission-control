@@ -136,12 +136,10 @@ export const CSS = `
 .of-wait h2{font-size:13px;font-weight:700;margin:0 8px 4px}
 .of-wait h2 b{font-variant-numeric:tabular-nums}
 .of-wait ul{list-style:none;margin:0;padding:0;max-height:220px;overflow-y:auto}
-.of-wait li>a,.of-wait li>div{display:flex;align-items:flex-start;gap:10px;padding:7px 8px;border-radius:7px;color:inherit;text-decoration:none;font-size:13px}
+.of-wait li>div{display:flex;align-items:flex-start;gap:10px;padding:7px 8px;border-radius:7px;color:inherit;text-decoration:none;font-size:13px}
 .of-wait li>button{display:flex;align-items:flex-start;gap:10px;width:100%;padding:7px 8px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer}
 .of-wait li>button:hover,.of-wait li>button[aria-pressed="true"]{background:rgba(255,255,255,.45)}
 .of-wait li>button:focus-visible{outline:2px solid #0A1F0A;outline-offset:-2px}
-.of-wait li>a:hover{background:rgba(255,255,255,.45)}
-.of-wait li>a:focus-visible{outline:2px solid #0A1F0A;outline-offset:-2px}
 .of-wait-kind{flex:none;min-width:84px;font-size:11.5px;font-weight:600;color:#123D12;padding-top:1px}
 .of-wait-kind.of-bad{color:#8B0000}
 .of-wait-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
